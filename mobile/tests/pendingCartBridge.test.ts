@@ -14,15 +14,16 @@ const mockItems: PendingCartItem[] = [
       aliases: [],
       barcode: null,
       unit: 'kg',
-      price: 150,
-      stockQuantity: 10,
-      lowStockThreshold: 2,
+      pricePaisa: 15000,
+      stockMilli: 10000,
+      lowStockMilli: 2000,
       isActive: true,
       createdAt: '',
       updatedAt: '',
     },
-    quantity: 2,
-    unitPrice: 150,
+    quantityMilli: 2000,
+    unit: 'kg',
+    pricing: { kind: 'per_unit', pricePaisa: 15000, priceUnit: 'kg' },
   },
 ];
 
@@ -36,7 +37,9 @@ describe('pendingCartBridge', () => {
     const consumed = await consumePendingCartItems();
     expect(consumed).toHaveLength(1);
     expect(consumed[0].product.name).toBe('Cheeni');
-    expect(consumed[0].quantity).toBe(2);
+    expect(consumed[0].quantityMilli).toBe(2000);
+    expect(consumed[0].unit).toBe('kg');
+    expect(consumed[0].pricing).toEqual({ kind: 'per_unit', pricePaisa: 15000, priceUnit: 'kg' });
   });
 
   it('is single-use: a second consume is empty (prevents duplicate additions)', async () => {

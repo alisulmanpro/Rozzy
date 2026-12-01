@@ -1,5 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 
+import type { Paisa } from '@/domain/money';
+import { MAX_QUANTITY_MILLI } from '@/domain/quantity';
 import type { ProductUnit } from '@/shared/data/products';
 
 import { getDatabase } from '../database';
@@ -12,9 +14,11 @@ export type ProductRecord = {
   aliases: string[];
   barcode: string | null;
   unit: ProductUnit;
-  price: number;
-  stockQuantity: number;
-  lowStockThreshold: number;
+  /** Price per `unit`, in whole paisa. */
+  pricePaisa: Paisa;
+  /** Stock in milli-units (see domain/quantity.ts). Can be negative. */
+  stockMilli: number;
+  lowStockMilli: number;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -25,9 +29,9 @@ export type CreateProductInput = {
   aliases?: string[];
   barcode?: string;
   unit: ProductUnit;
-  price: number;
-  stockQuantity?: number;
-  lowStockThreshold?: number;
+  pricePaisa: Paisa;
+  stockMilli?: number;
+  lowStockMilli?: number;
 };
 
 export type UpdateProductInput = CreateProductInput;
@@ -40,8 +44,8 @@ type ProductRow = {
   barcode: string | null;
   unit: ProductUnit;
   price_paisa: number;
-  stock_quantity: number;
-  low_stock_threshold: number;
+  stock_milli: number;
+  low_stock_milli: number;
   is_active: number;
   created_at: string;
   updated_at: string;
@@ -68,9 +72,9 @@ function mapProduct(row: ProductRow): ProductRecord {
     aliases,
     barcode: row.barcode,
     unit: row.unit,
-    price: row.price_paisa / 100,
-    stockQuantity: row.stock_quantity,
-    lowStockThreshold: row.low_stock_threshold,
+    pricePaisa: row.price_paisa,
+    stockMilli: row.stock_milli,
+    lowStockMilli: row.low_stock_milli,
     isActive: row.is_active === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -82,23 +86,27 @@ function validateProduct(input: CreateProductInput): void {
     throw new Error('Product name is required.');
   }
 
-  if (!Number.isFinite(input.price) || input.price < 0) {
+  if (!Number.isSafeInteger(input.pricePaisa) || input.pricePaisa < 0) {
     throw new Error('Enter a valid product price.');
   }
 
-  if (!Number.isFinite(input.stockQuantity ?? 0)) {
+  const stockMilli = input.stockMilli ?? 0;
+
+  if (
+    !Number.isSafeInteger(stockMilli) ||
+    Math.abs(stockMilli) > MAX_QUANTITY_MILLI
+  ) {
     throw new Error('Enter a valid stock quantity.');
   }
 
+  const lowStockMilli = input.lowStockMilli ?? 0;
+
   if (
-    !Number.isFinite(input.lowStockThreshold ?? 0) ||
-    (input.lowStockThreshold ?? 0) < 0
+    !Number.isSafeInteger(lowStockMilli) ||
+    lowStockMilli < 0 ||
+    lowStockMilli > MAX_QUANTITY_MILLI
   ) {
     throw new Error('Enter a valid low-stock threshold.');
-  }
-
-  if (!Number.isSafeInteger(Math.round(input.price * 100))) {
-    throw new Error('Product price is too large.');
   }
 }
 
@@ -133,7 +141,7 @@ export async function createProduct(
   await db.runAsync(
     `INSERT INTO products (
       id, shop_id, name, aliases_json, barcode, unit,
-      price_paisa, stock_quantity, low_stock_threshold,
+      price_paisa, stock_milli, low_stock_milli,
       is_active, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
     id,
@@ -142,9 +150,9 @@ export async function createProduct(
     JSON.stringify(aliases),
     input.barcode?.trim() || null,
     input.unit,
-    Math.round(input.price * 100),
-    input.stockQuantity ?? 0,
-    input.lowStockThreshold ?? 0,
+    input.pricePaisa,
+    input.stockMilli ?? 0,
+    input.lowStockMilli ?? 0,
     now,
     now,
   );
@@ -229,17 +237,17 @@ export async function updateProduct(
       barcode = ?,
       unit = ?,
       price_paisa = ?,
-      stock_quantity = ?,
-      low_stock_threshold = ?,
+      stock_milli = ?,
+      low_stock_milli = ?,
       updated_at = ?
      WHERE id = ? AND shop_id = ? AND is_active = 1`,
     input.name.trim(),
     JSON.stringify(aliases),
     input.barcode?.trim() || null,
     input.unit,
-    Math.round(input.price * 100),
-    input.stockQuantity ?? 0,
-    input.lowStockThreshold ?? 0,
+    input.pricePaisa,
+    input.stockMilli ?? 0,
+    input.lowStockMilli ?? 0,
     now,
     productId,
     shopId,

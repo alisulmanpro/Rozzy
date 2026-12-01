@@ -11,9 +11,9 @@ const mockCatalogue: ProductRecord[] = [
     aliases: ['aata', 'atta'],
     barcode: null,
     unit: 'kg',
-    price: 40,
-    stockQuantity: 100,
-    lowStockThreshold: 5,
+    pricePaisa: 4000,
+    stockMilli: 100000,
+    lowStockMilli: 5000,
     isActive: true,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -25,9 +25,9 @@ const mockCatalogue: ProductRecord[] = [
     aliases: ['basmati', 'chawal basmati'],
     barcode: null,
     unit: 'kg',
-    price: 320,
-    stockQuantity: 50,
-    lowStockThreshold: 5,
+    pricePaisa: 32000,
+    stockMilli: 50000,
+    lowStockMilli: 5000,
     isActive: true,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -39,9 +39,9 @@ const mockCatalogue: ProductRecord[] = [
     aliases: ['sella', 'chawal sella'],
     barcode: null,
     unit: 'kg',
-    price: 260,
-    stockQuantity: 40,
-    lowStockThreshold: 5,
+    pricePaisa: 26000,
+    stockMilli: 40000,
+    lowStockMilli: 5000,
     isActive: true,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -53,9 +53,9 @@ const mockCatalogue: ProductRecord[] = [
     aliases: ['dudh'],
     barcode: null,
     unit: 'litre',
-    price: 200,
-    stockQuantity: 20,
-    lowStockThreshold: 2,
+    pricePaisa: 20000,
+    stockMilli: 20000,
+    lowStockMilli: 2000,
     isActive: true,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -73,12 +73,13 @@ describe('normalizeName', () => {
 });
 
 describe('matchParsedItemToProduct', () => {
-  it('matches exactly and converts units (500g Ata -> 0.5kg)', () => {
+  it('matches exactly and keeps the spoken unit (500g Ata stays 500 gram)', () => {
     const item = makeParsedItem({ product: 'ata', qty: 500, unit: 'g', confidence: 0.95, needs_review: false });
     const res = matchParsedItemToProduct(item, mockCatalogue);
     expect(res.status).toBe('exact');
     expect(res.product?.id).toBe('prod-1');
-    expect(res.matchedQuantity).toBe(0.5);
+    expect(res.unit).toBe('gram');
+    expect(res.quantityMilli).toBe(500);
   });
 
   it('matches by alias (aata -> Ata)', () => {
@@ -86,7 +87,8 @@ describe('matchParsedItemToProduct', () => {
     const res = matchParsedItemToProduct(item, mockCatalogue);
     expect(res.status).toBe('exact');
     expect(res.product?.id).toBe('prod-1');
-    expect(res.matchedQuantity).toBe(2);
+    expect(res.quantityMilli).toBe(2000);
+    expect(res.unit).toBe('kg');
   });
 
   it("is ambiguous when 'chawal' matches both Basmati and Sella, and never picks silently", () => {

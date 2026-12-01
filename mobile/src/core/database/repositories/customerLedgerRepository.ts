@@ -18,7 +18,7 @@ export type CustomerLedgerEntry = {
 
 export type RecordPaymentInput = {
   customerId: string;
-  amount: number; // In Rupees
+  amountPaisa: number; // whole paisa
   paymentMethod?: PaymentMethod;
   notes?: string;
 };
@@ -63,19 +63,14 @@ export async function listCustomerLedger(
 export async function recordCustomerPayment(
   input: RecordPaymentInput,
 ): Promise<CustomerLedgerEntry> {
-  const { customerId, amount, paymentMethod = 'cash', notes } = input;
+  const { customerId, amountPaisa, paymentMethod = 'cash', notes } = input;
 
   if (!customerId?.trim()) {
     throw new Error('Customer ID is required.');
   }
 
-  if (!Number.isFinite(amount) || amount <= 0) {
-    throw new Error('Enter a valid payment amount greater than zero.');
-  }
-
-  const amountPaisa = Math.round(amount * 100);
   if (!Number.isSafeInteger(amountPaisa) || amountPaisa <= 0) {
-    throw new Error('Payment amount is invalid or exceeds maximum limit.');
+    throw new Error('Enter a valid payment amount greater than zero.');
   }
 
   const validMethods: PaymentMethod[] = ['cash', 'bank', 'other'];

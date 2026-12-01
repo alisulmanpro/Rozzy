@@ -17,9 +17,9 @@ const mockCatalogue: ProductRecord[] = [
     aliases: ['chini', 'khand'],
     barcode: null,
     unit: 'kg',
-    price: 150,
-    stockQuantity: 25,
-    lowStockThreshold: 5,
+    pricePaisa: 15000,
+    stockMilli: 25000,
+    lowStockMilli: 5000,
     isActive: true,
     createdAt: '',
     updatedAt: '',
@@ -31,9 +31,9 @@ const mockCatalogue: ProductRecord[] = [
     aliases: ['dudh'],
     barcode: null,
     unit: 'litre',
-    price: 200,
-    stockQuantity: 30,
-    lowStockThreshold: 2,
+    pricePaisa: 20000,
+    stockMilli: 30000,
+    lowStockMilli: 2000,
     isActive: true,
     createdAt: '',
     updatedAt: '',
@@ -45,9 +45,9 @@ const mockCatalogue: ProductRecord[] = [
     aliases: ['atta'],
     barcode: null,
     unit: 'kg',
-    price: 40,
-    stockQuantity: 50,
-    lowStockThreshold: 10,
+    pricePaisa: 4000,
+    stockMilli: 50000,
+    lowStockMilli: 10000,
     isActive: true,
     createdAt: '',
     updatedAt: '',
@@ -59,9 +59,9 @@ const mockCatalogue: ProductRecord[] = [
     aliases: ['makki'],
     barcode: null,
     unit: 'kg',
-    price: 90,
-    stockQuantity: 20,
-    lowStockThreshold: 5,
+    pricePaisa: 9000,
+    stockMilli: 20000,
+    lowStockMilli: 5000,
     isActive: true,
     createdAt: '',
     updatedAt: '',
@@ -78,7 +78,11 @@ describe('voice workflow & safety', () => {
     const match = matchParsedItemToProduct(parsed, mockCatalogue);
     expect(match.status).toBe('exact');
     expect(match.product?.name).toBe('Cheeni');
-    expect(match.matchedQuantity).toBe(2);
+    expect(match.quantityMilli).toBe(2000);
+    expect(match.unit).toBe('kg');
+    // no price said: the catalogue price (Rs 150 per kg) is used
+    expect(match.priceSource).toBe('catalogue');
+    expect(match.pricing).toEqual({ kind: 'per_unit', pricePaisa: 15000, priceUnit: 'kg' });
   });
 
   it('detects ambiguity (two oils) and asks a question instead of picking one', () => {
@@ -94,11 +98,12 @@ describe('voice workflow & safety', () => {
     expect(match.clarificationMessage).toBeTruthy();
   });
 
-  it('converts units (750 g -> 0.75 kg)', () => {
+  it('keeps the spoken unit (750 g stays 750 gram, nothing is converted or rounded)', () => {
     const parsedGrams = makeParsedItem({ product: 'cheeni', qty: 750, unit: 'g', confidence: 0.95, needs_review: false });
     const match = matchParsedItemToProduct(parsedGrams, mockCatalogue);
     expect(match.status).toBe('exact');
-    expect(match.matchedQuantity).toBe(0.75);
+    expect(match.unit).toBe('gram');
+    expect(match.quantityMilli).toBe(750);
   });
 
   it('refuses an incompatible unit (cheeni in litres)', () => {
@@ -110,8 +115,8 @@ describe('voice workflow & safety', () => {
 
   it('populates the cart without finalizing a bill, and consumption is single-use', async () => {
     const pendingItems: PendingCartItem[] = [
-      { product: mockCatalogue[0], quantity: 2, unitPrice: 150 },
-      { product: mockCatalogue[1], quantity: 1, unitPrice: 200 },
+      { product: mockCatalogue[0], quantityMilli: 2000, unit: 'kg', pricing: { kind: 'per_unit', pricePaisa: 15000, priceUnit: 'kg' } },
+      { product: mockCatalogue[1], quantityMilli: 1000, unit: 'litre', pricing: { kind: 'per_unit', pricePaisa: 20000, priceUnit: 'litre' } },
     ];
     await setPendingCartItems(pendingItems);
     const consumed = await consumePendingCartItems();
@@ -126,8 +131,8 @@ describe('voice workflow & safety', () => {
 
   it('leaves the cart empty after cancellation', async () => {
     const pendingItems: PendingCartItem[] = [
-      { product: mockCatalogue[0], quantity: 2, unitPrice: 150 },
-      { product: mockCatalogue[1], quantity: 1, unitPrice: 200 },
+      { product: mockCatalogue[0], quantityMilli: 2000, unit: 'kg', pricing: { kind: 'per_unit', pricePaisa: 15000, priceUnit: 'kg' } },
+      { product: mockCatalogue[1], quantityMilli: 1000, unit: 'litre', pricing: { kind: 'per_unit', pricePaisa: 20000, priceUnit: 'litre' } },
     ];
     await setPendingCartItems(pendingItems);
     await clearPendingCartItems();

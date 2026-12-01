@@ -1,5 +1,12 @@
 import { randomUUID } from 'expo-crypto';
 
+import {
+  computeBill,
+  type BillLineInput,
+  type LinePricing,
+} from '@/domain/billing';
+import { MoneyError, type Paisa, rupeesToPaisa } from '@/domain/money';
+import { areSameFamily, parseQuantityMilli } from '@/domain/quantity';
 import type { ProductUnit } from '@/shared/data/products';
 
 import { getDatabase } from '../database';
@@ -15,9 +22,9 @@ export type StockMovementRecord = {
   product_id: string;
   bill_id: string | null;
   movement_type: StockMovementType;
-  quantity: number;
-  previous_stock: number;
-  resulting_stock: number;
+  quantity_milli: number;
+  previous_stock_milli: number;
+  resulting_stock_milli: number;
   notes: string | null;
   created_at: string;
 };
@@ -27,16 +34,23 @@ export type BillPaymentStatus = 'paid' | 'partial' | 'udhaar';
 export type CreateBillItemInput = {
   productId?: string | null;
   productName?: string;
-  quantity: number;
+  /** Decimal number or text in `unit`, e.g. "2.5". */
+  quantity: string | number;
+  /** The unit the customer asked in. Defaults to the product's unit ('piece' for custom items). */
   unit?: ProductUnit;
-  unitPrice?: number;
+  /** Rupees per `priceUnit`. Defaults to the catalogue price for catalogue items. */
+  unitPrice?: string | number;
+  /** The unit the rate is "per". Defaults to `unit`. */
+  priceUnit?: ProductUnit;
+  /** Rupees for the whole line, when the shopkeeper said the total. Wins over `unitPrice`. */
+  lineTotal?: string | number;
 };
 
 export type CreateBillInput = {
   items: CreateBillItemInput[];
   customerId?: string | null;
-  discount?: number;
-  paidAmount: number;
+  discountPaisa?: Paisa;
+  paidPaisa: Paisa;
   paymentMethod?: BillPaymentMethod | null;
   notes?: string;
 };
@@ -46,12 +60,10 @@ export type BillItemRecord = {
   bill_id: string;
   product_id: string | null;
   product_name: string;
-  quantity: number;
+  quantity_milli: number;
   unit: string;
   unit_price_paisa: number;
   line_total_paisa: number;
-  unitPrice: number;
-  lineTotal: number;
 };
 
 export type BillRecord = {
@@ -69,11 +81,7 @@ export type BillRecord = {
   notes: string | null;
   created_at: string;
   updated_at: string;
-  subtotal: number;
-  discount: number;
-  total: number;
-  paid: number;
-  outstanding: number;
+  outstandingPaisa: number;
   items: BillItemRecord[];
 };
 
@@ -82,60 +90,25 @@ type ProductBillingRow = {
   name: string;
   unit: ProductUnit;
   price_paisa: number;
-  stock_quantity: number;
+  stock_milli: number;
 };
 
-type BillRow = Omit<
-  BillRecord,
-  | 'subtotal'
-  | 'discount'
-  | 'total'
-  | 'paid'
-  | 'outstanding'
-  | 'items'
->;
+type BillRow = Omit<BillRecord, 'outstandingPaisa' | 'items'>;
 
-type BillItemRow = {
-  id: string;
-  bill_id: string;
-  product_id: string | null;
-  product_name: string;
-  quantity: number;
-  unit: string;
-  unit_price_paisa: number;
-  line_total_paisa: number;
-};
+type BillItemRow = BillItemRecord;
 
-function toPaisa(amount: number, label: string): number {
-  if (!Number.isFinite(amount) || amount < 0) {
-    throw new Error(`Enter a valid ${label}.`);
+function requirePaisa(value: number, label: string): Paisa {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new MoneyError(`Enter a valid ${label}.`);
   }
 
-  const paisa = Math.round(amount * 100);
-
-  if (!Number.isSafeInteger(paisa)) {
-    throw new Error(`${label} is too large.`);
-  }
-
-  return paisa;
-}
-
-function mapBillItem(row: BillItemRow): BillItemRecord {
-  return {
-    ...row,
-    unitPrice: row.unit_price_paisa / 100,
-    lineTotal: row.line_total_paisa / 100,
-  };
+  return value;
 }
 
 function mapBill(row: BillRow, items: BillItemRecord[] = []): BillRecord {
   return {
     ...row,
-    subtotal: row.subtotal_paisa / 100,
-    discount: row.discount_paisa / 100,
-    total: row.total_paisa / 100,
-    paid: row.paid_paisa / 100,
-    outstanding: (row.total_paisa - row.paid_paisa) / 100,
+    outstandingPaisa: row.total_paisa - row.paid_paisa,
     items,
   };
 }
@@ -150,6 +123,14 @@ async function requireActiveShopId(): Promise<string> {
   return shop.id;
 }
 
+type PreparedItem = {
+  id: string;
+  productId: string | null;
+  productName: string;
+  unit: ProductUnit;
+  quantityMilli: number;
+};
+
 export async function createBill(
   input: CreateBillInput,
 ): Promise<BillRecord> {
@@ -160,8 +141,8 @@ export async function createBill(
   const db = await getDatabase();
   const shopId = await requireActiveShopId();
 
-  const discountPaisa = toPaisa(input.discount ?? 0, 'discount');
-  const paidPaisa = toPaisa(input.paidAmount, 'paid amount');
+  const discountPaisa = requirePaisa(input.discountPaisa ?? 0, 'discount');
+  const paidPaisa = requirePaisa(input.paidPaisa, 'paid amount');
 
   const customerId = input.customerId?.trim() || null;
   const paymentMethod = input.paymentMethod ?? null;
@@ -198,37 +179,18 @@ export async function createBill(
       }
     }
 
-    const preparedItems: {
-      id: string;
-      productId: string | null;
-      productName: string;
-      quantity: number;
-      unit: string;
-      unitPricePaisa: number;
-      lineTotalPaisa: number;
-    }[] = [];
-
-    let subtotalPaisa = 0;
+    const preparedItems: PreparedItem[] = [];
+    const lineInputs: BillLineInput[] = [];
 
     for (const item of input.items) {
-      if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
-        throw new Error(
-          'Every item must have a valid quantity greater than zero.',
-        );
-      }
-
-      if (!Number.isSafeInteger(Math.round(item.quantity * 1000000))) {
-        throw new Error('Item quantity is too precise or too large.');
-      }
-
       let productId: string | null = null;
       let productName: string;
-      let unit: string;
-      let unitPricePaisa: number;
+      let unit: ProductUnit;
+      let defaultPricing: LinePricing | null = null;
 
       if (item.productId) {
         const product = await db.getFirstAsync<ProductBillingRow>(
-          `SELECT id, name, unit, price_paisa, stock_quantity
+          `SELECT id, name, unit, price_paisa, stock_milli
            FROM products
            WHERE id = ? AND shop_id = ? AND is_active = 1`,
           item.productId,
@@ -243,14 +205,20 @@ export async function createBill(
 
         productId = product.id;
         productName = product.name;
-        unit = product.unit;
+        unit = item.unit ?? product.unit;
 
-        // Use the billing-time rate when supplied.
-        // Otherwise, use the current catalogue rate.
-        unitPricePaisa =
-          item.unitPrice === undefined
-            ? product.price_paisa
-            : toPaisa(item.unitPrice, 'item price');
+        if (!areSameFamily(unit, product.unit)) {
+          throw new MoneyError(
+            `${product.name} is sold in ${product.unit}, not ${unit}.`,
+          );
+        }
+
+        // Use the catalogue rate only when no rate (or total) was given.
+        defaultPricing = {
+          kind: 'per_unit',
+          pricePaisa: product.price_paisa,
+          priceUnit: product.unit,
+        };
       } else {
         productName = item.productName?.trim() ?? '';
         unit = item.unit ?? 'piece';
@@ -263,49 +231,54 @@ export async function createBill(
           throw new Error('Item name cannot exceed 150 characters.');
         }
 
-        if (item.unitPrice === undefined) {
+        if (item.unitPrice === undefined && item.lineTotal === undefined) {
           throw new Error(`Enter a valid price for ${productName}.`);
         }
-
-        unitPricePaisa = toPaisa(item.unitPrice, 'item price');
       }
 
-      const lineTotalPaisa = Math.round(
-        item.quantity * unitPricePaisa,
-      );
+      const quantityMilli = parseQuantityMilli(item.quantity, unit);
 
-      if (!Number.isSafeInteger(lineTotalPaisa)) {
-        throw new Error(`Total for ${productName} is too large.`);
-      }
+      let pricing: LinePricing;
 
-      subtotalPaisa += lineTotalPaisa;
-
-      if (!Number.isSafeInteger(subtotalPaisa)) {
-        throw new Error('Bill subtotal is too large.');
+      if (item.lineTotal !== undefined) {
+        pricing = {
+          kind: 'total',
+          totalPaisa: rupeesToPaisa(item.lineTotal, 'item total'),
+        };
+      } else if (item.unitPrice !== undefined) {
+        pricing = {
+          kind: 'per_unit',
+          pricePaisa: rupeesToPaisa(item.unitPrice, 'item price'),
+          priceUnit: item.priceUnit ?? unit,
+        };
+      } else if (defaultPricing) {
+        pricing = defaultPricing;
+      } else {
+        throw new Error(`Enter a valid price for ${productName}.`);
       }
 
       preparedItems.push({
         id: randomUUID(),
         productId,
         productName,
-        quantity: item.quantity,
         unit,
-        unitPricePaisa,
-        lineTotalPaisa,
+        quantityMilli,
       });
+      lineInputs.push({ quantityMilli, unit, pricing });
     }
 
-    if (discountPaisa > subtotalPaisa) {
+    // The same function the Bill screen uses for its preview.
+    const totals = computeBill(lineInputs, discountPaisa, paidPaisa);
+
+    if (totals.issues.includes('discount_exceeds_subtotal')) {
       throw new Error('Discount cannot exceed the bill subtotal.');
     }
 
-    const totalPaisa = subtotalPaisa - discountPaisa;
-
-    if (paidPaisa > totalPaisa) {
+    if (totals.issues.includes('paid_exceeds_total')) {
       throw new Error('Received amount cannot exceed the bill total.');
     }
 
-    const outstandingPaisa = totalPaisa - paidPaisa;
+    const { subtotalPaisa, totalPaisa, outstandingPaisa } = totals;
 
     if (outstandingPaisa > 0 && !customerId) {
       throw new Error(
@@ -353,24 +326,27 @@ export async function createBill(
       now,
     );
 
-    for (const item of preparedItems) {
+    for (let index = 0; index < preparedItems.length; index += 1) {
+      const item = preparedItems[index];
+      const line = totals.lines[index];
+
       if (item.productId) {
         // Atomically deduct stock and retrieve exact instantaneous previous and resulting stock
         const stockResult = await db.getFirstAsync<{
-          resulting_stock: number;
-          previous_stock: number;
+          resulting_stock_milli: number;
+          previous_stock_milli: number;
         }>(
           `UPDATE products
-           SET stock_quantity = stock_quantity - ?, updated_at = ?
+           SET stock_milli = stock_milli - ?, updated_at = ?
            WHERE id = ? AND shop_id = ? AND is_active = 1
            RETURNING
-             stock_quantity AS resulting_stock,
-             (stock_quantity + ?) AS previous_stock`,
-          item.quantity,
+             stock_milli AS resulting_stock_milli,
+             (stock_milli + ?) AS previous_stock_milli`,
+          item.quantityMilli,
           now,
           item.productId,
           shopId,
-          item.quantity,
+          item.quantityMilli,
         );
 
         if (!stockResult) {
@@ -383,15 +359,16 @@ export async function createBill(
         await db.runAsync(
           `INSERT INTO stock_movements (
             id, shop_id, product_id, bill_id, movement_type,
-            quantity, previous_stock, resulting_stock, notes, created_at
+            quantity_milli, previous_stock_milli, resulting_stock_milli,
+            notes, created_at
           ) VALUES (?, ?, ?, ?, 'sale', ?, ?, ?, ?, ?)`,
           randomUUID(),
           shopId,
           item.productId,
           billId,
-          -item.quantity,
-          stockResult.previous_stock,
-          stockResult.resulting_stock,
+          -item.quantityMilli,
+          stockResult.previous_stock_milli,
+          stockResult.resulting_stock_milli,
           `Sale in Bill #${billNumber}`,
           now,
         );
@@ -400,17 +377,17 @@ export async function createBill(
       await db.runAsync(
         `INSERT INTO bill_items (
           id, bill_id, shop_id, product_id, product_name,
-          quantity, unit, unit_price_paisa, line_total_paisa, created_at
+          quantity_milli, unit, unit_price_paisa, line_total_paisa, created_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         item.id,
         billId,
         shopId,
         item.productId,
         item.productName,
-        item.quantity,
+        item.quantityMilli,
         item.unit,
-        item.unitPricePaisa,
-        item.lineTotalPaisa,
+        line.unitPricePaisa,
+        line.lineTotalPaisa,
         now,
       );
     }
@@ -459,7 +436,7 @@ export async function getBillById(
   }
 
   const itemRows = await db.getAllAsync<BillItemRow>(
-    `SELECT id, bill_id, product_id, product_name, quantity,
+    `SELECT id, bill_id, product_id, product_name, quantity_milli,
             unit, unit_price_paisa, line_total_paisa
      FROM bill_items
      WHERE bill_id = ? AND shop_id = ?
@@ -468,7 +445,7 @@ export async function getBillById(
     shopId,
   );
 
-  return mapBill(row, itemRows.map(mapBillItem));
+  return mapBill(row, itemRows);
 }
 
 export async function listBills(
@@ -519,7 +496,7 @@ export async function listBills(
 
   for (const row of rows) {
     const items = await db.getAllAsync<BillItemRow>(
-      `SELECT id, bill_id, product_id, product_name, quantity,
+      `SELECT id, bill_id, product_id, product_name, quantity_milli,
               unit, unit_price_paisa, line_total_paisa
        FROM bill_items
        WHERE bill_id = ? AND shop_id = ?
@@ -528,7 +505,7 @@ export async function listBills(
       shopId,
     );
 
-    bills.push(mapBill(row, items.map(mapBillItem)));
+    bills.push(mapBill(row, items));
   }
 
   return bills;

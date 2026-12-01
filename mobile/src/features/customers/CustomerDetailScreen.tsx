@@ -35,7 +35,7 @@ import {
   radii,
   spacing,
 } from '@/shared/theme';
-import { formatMoney } from '@/shared/utils/format';
+import { formatPaisa, paisaToInputText, rupeesToPaisa } from '@/domain/money';
 
 type CustomerDetailScreenProps = {
   customerId?: string;
@@ -139,7 +139,7 @@ export default function CustomerDetailScreen({
     setIsPaymentModalVisible(false);
   };
 
-  const executePayment = async (amountNum: number) => {
+  const executePayment = async (amountPaisa: number) => {
     if (!customer) return;
 
     try {
@@ -149,7 +149,7 @@ export default function CustomerDetailScreen({
 
       await recordCustomerPayment({
         customerId: customer.id,
-        amount: amountNum,
+        amountPaisa,
         paymentMethod: selectedMethod,
         notes: paymentNotes.trim() || undefined,
       });
@@ -159,7 +159,7 @@ export default function CustomerDetailScreen({
 
       Alert.alert(
         'Payment Record Ho Gayi',
-        `Rs. ${amountNum} ki payment kamiyabi se customer ledger mein darj ho gayi.`,
+        `${formatPaisa(amountPaisa)} ki payment kamiyabi se customer ledger mein darj ho gayi.`,
       );
     } catch (err) {
       setPaymentError(
@@ -174,23 +174,28 @@ export default function CustomerDetailScreen({
   const handleRecordPayment = () => {
     if (submittingRef.current || isSubmittingPayment || !customer) return;
 
-    const amountNum = Number(paymentAmount);
-    if (!Number.isFinite(amountNum) || amountNum <= 0) {
+    let amountPaisa: number;
+    try {
+      amountPaisa = rupeesToPaisa(paymentAmount);
+    } catch {
+      amountPaisa = 0;
+    }
+    if (amountPaisa <= 0) {
       setPaymentError('Durust raqam enter karein (zero se zyada).');
       return;
     }
 
     // Check for accidental overpayment when customer owes money
-    if (customer.outstanding > 0 && amountNum > customer.outstanding) {
-      const advanceAmount = Math.round(amountNum - customer.outstanding);
+    if (customer.outstandingPaisa > 0 && amountPaisa > customer.outstandingPaisa) {
+      const advancePaisa = amountPaisa - customer.outstandingPaisa;
       Alert.alert(
         'Advance Payment Confirmation',
-        `Customer ka kul udhaar Rs. ${customer.outstanding} hai.\nAap Rs. ${amountNum} wasool kar rahe hain.\n\nExtra Rs. ${advanceAmount} customer ke advance / jama balance mein darj hoga.\n\nKya aap jari rakhna chahte hain?`,
+        `Customer ka kul udhaar ${formatPaisa(customer.outstandingPaisa)} hai.\nAap ${formatPaisa(amountPaisa)} wasool kar rahe hain.\n\nExtra ${formatPaisa(advancePaisa)} customer ke advance / jama balance mein darj hoga.\n\nKya aap jari rakhna chahte hain?`,
         [
           { text: 'Cancel', style: 'cancel' },
           {
             text: 'Jari Rakhein',
-            onPress: () => void executePayment(amountNum),
+            onPress: () => void executePayment(amountPaisa),
           },
         ],
       );
@@ -198,22 +203,22 @@ export default function CustomerDetailScreen({
     }
 
     // If customer has 0 debt or already has advance credit
-    if (customer.outstanding <= 0) {
+    if (customer.outstandingPaisa <= 0) {
       Alert.alert(
         'Advance Payment Confirmation',
-        `Customer ka koi udhaar baqi nahi hai.\nYeh poori raqam (Rs. ${amountNum}) customer ke advance / jama balance mein darj hogi.\n\nKya aap jari rakhna chahte hain?`,
+        `Customer ka koi udhaar baqi nahi hai.\nYeh poori raqam (${formatPaisa(amountPaisa)}) customer ke advance / jama balance mein darj hogi.\n\nKya aap jari rakhna chahte hain?`,
         [
           { text: 'Cancel', style: 'cancel' },
           {
             text: 'Jari Rakhein',
-            onPress: () => void executePayment(amountNum),
+            onPress: () => void executePayment(amountPaisa),
           },
         ],
       );
       return;
     }
 
-    void executePayment(amountNum);
+    void executePayment(amountPaisa);
   };
 
   return (
@@ -263,23 +268,23 @@ export default function CustomerDetailScreen({
             <Text
               style={[
                 styles.balanceLabel,
-                customer.outstanding < 0 && styles.balanceLabelAdvance,
-                customer.outstanding === 0 && styles.balanceLabelZero,
+                customer.outstandingPaisa < 0 && styles.balanceLabelAdvance,
+                customer.outstandingPaisa === 0 && styles.balanceLabelZero,
               ]}
             >
-              {customer.outstanding > 0
+              {customer.outstandingPaisa > 0
                 ? 'Kul udhaar baqi'
-                : customer.outstanding < 0
+                : customer.outstandingPaisa < 0
                   ? 'Customer ka advance / Jama raqam'
                   : 'Hisaab bebaak (0 baqi)'}
             </Text>
             <Text
               style={[
                 styles.balanceAmount,
-                customer.outstanding <= 0 && styles.balanceAmountGreen,
+                customer.outstandingPaisa <= 0 && styles.balanceAmountGreen,
               ]}
             >
-              {formatMoney(Math.abs(customer.outstanding))}
+              {formatPaisa(Math.abs(customer.outstandingPaisa))}
             </Text>
             <View style={styles.phoneRow}>
               <Ionicons
@@ -349,7 +354,7 @@ export default function CustomerDetailScreen({
                       ]}
                     >
                       {isCredit ? '-' : '+'}
-                      {formatMoney(entry.amount_paisa / 100)}
+                      {formatPaisa(entry.amount_paisa)}
                     </Text>
                   </View>
                 );
@@ -376,10 +381,10 @@ export default function CustomerDetailScreen({
                 <Text style={styles.modalTitle}>Payment Wasool Karein</Text>
                 <Text style={styles.modalSubtitle}>
                   {customer?.name} ·{' '}
-                  {(customer?.outstanding ?? 0) > 0
-                    ? `Kul baqi: ${formatMoney(customer?.outstanding ?? 0)}`
-                    : (customer?.outstanding ?? 0) < 0
-                      ? `Advance jama: ${formatMoney(Math.abs(customer?.outstanding ?? 0))}`
+                  {(customer?.outstandingPaisa ?? 0) > 0
+                    ? `Kul baqi: ${formatPaisa(customer?.outstandingPaisa ?? 0)}`
+                    : (customer?.outstandingPaisa ?? 0) < 0
+                      ? `Advance jama: ${formatPaisa(Math.abs(customer?.outstandingPaisa ?? 0))}`
                       : 'Hisaab bebaak'}
                 </Text>
               </View>
@@ -414,22 +419,22 @@ export default function CustomerDetailScreen({
             />
 
             {/* Quick Fill Buttons */}
-            {customer && customer.outstanding > 0 ? (
+            {customer && customer.outstandingPaisa > 0 ? (
               <View style={styles.quickFillRow}>
                 <Pressable
                   onPress={() => {
-                    setPaymentAmount(String(customer.outstanding));
+                    setPaymentAmount(paisaToInputText(customer.outstandingPaisa));
                     setPaymentError('');
                   }}
                   style={styles.quickFillPill}
                 >
                   <Text style={styles.quickFillText}>
-                    Poori Raqam ({formatMoney(customer.outstanding)})
+                    Poori Raqam ({formatPaisa(customer.outstandingPaisa)})
                   </Text>
                 </Pressable>
                 <Pressable
                   onPress={() => {
-                    setPaymentAmount(String(Math.round(customer.outstanding / 2)));
+                    setPaymentAmount(paisaToInputText(Math.ceil(customer.outstandingPaisa / 2)));
                     setPaymentError('');
                   }}
                   style={styles.quickFillPill}

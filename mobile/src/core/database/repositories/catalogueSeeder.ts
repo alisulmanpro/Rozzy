@@ -1,5 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 
+import { rupeesToPaisa } from '@/domain/money';
+import { MILLI_PER_UNIT } from '@/domain/quantity';
 import { products } from '@/shared/data/products';
 import { getDatabase } from '../database';
 
@@ -54,14 +56,16 @@ export async function seedShopCatalogue(
   await db.withTransactionAsync(async () => {
     for (const item of missingProducts) {
       const id = randomUUID();
-      const pricePaisa = Math.round(item.price * 100);
+      const pricePaisa = rupeesToPaisa(item.price);
+      // initialStock and the low-stock level are counted in the product's own unit
+      const stockMilli = safeStock * MILLI_PER_UNIT[item.unit];
       const aliasesJson = JSON.stringify(item.aliases ?? []);
-      const lowStock = 5;
+      const lowStockMilli = 5 * MILLI_PER_UNIT[item.unit];
 
       await db.runAsync(
         `INSERT INTO products (
           id, shop_id, name, aliases_json, barcode, unit,
-          price_paisa, stock_quantity, low_stock_threshold,
+          price_paisa, stock_milli, low_stock_milli,
           is_active, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
         id,
@@ -71,8 +75,8 @@ export async function seedShopCatalogue(
         null,
         item.unit,
         pricePaisa,
-        safeStock,
-        lowStock,
+        stockMilli,
+        lowStockMilli,
         now,
         now,
       );

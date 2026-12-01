@@ -108,11 +108,11 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 
 ## Progress
 
-**Complete: 0 / 20**
+**Complete: 1 / 20**
 
 **Phase A — Pehle bugs aur safety net**
 - [ ] Task 1/20 — Safety net: real tests, CI, safai
-- [ ] Task 2/20 — Paisa aur unit ka hisaab bilkul sahi
+- [x] Task 2/20 — Paisa aur unit ka hisaab bilkul sahi
 - [ ] Task 3/20 — Product list ek jagah, galat match band
 - [ ] Task 4/20 — Awaaz se text: voice input theek karo
 - [ ] Task 5/20 — NLU model asli bolne ke andaaz par
@@ -185,15 +185,17 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 **Hal:** paisa ka rule: **ML nikalta hai kya bola, code hisaab karta hai, hisaab hamesha exact.**
 
 **Checklist:**
-- [ ] `domain/money`: sab amounts integer paisa, float multiply nahi
-- [ ] Quantity/stock integer (milli-units) ya fraction me. Migration v3 purana `REAL` data convert kare
-- [ ] Unit conversion me qty spoken unit me hi rakho (2 piece), per-unit price nikalo (360 / 12 = 30). 4-decimal round band
-- [ ] Bill total **ek hi function** se: Bill screen, DB aur receipt teeno wohi use karein
-- [ ] Ek display rule: bill ke amounts har jagah same format (receipt jaisa)
-- [ ] Voice se bola hua price use ho (`price` + `price_type` → unit price). Catalogue price sirf tab jab price na bola ho
-- [ ] 50+ table-driven tests (units × price types) + rule test: `total = sum(lines) − discount`
+- [x] `domain/money`: sab amounts integer paisa, float multiply nahi
+- [x] Quantity/stock integer (milli-units) ya fraction me. Migration v3 purana `REAL` data convert kare
+- [x] Unit conversion me qty spoken unit me hi rakho (2 piece), per-unit price nikalo (360 / 12 = 30). 4-decimal round band
+- [x] Bill total **ek hi function** se: Bill screen, DB aur receipt teeno wohi use karein
+- [x] Ek display rule: bill ke amounts har jagah same format (receipt jaisa)
+- [x] Voice se bola hua price use ho (`price` + `price_type` → unit price). Catalogue price sirf tab jab price na bola ho
+- [x] 50+ table-driven tests (units × price types) + rule test: `total = sum(lines) − discount`
 
 **Done jab:** "3 kilo atta 100 rupee kilo k hisab se" → `Atta 3 kg Rs 300.00`, aur "2 anday 120 rupe dargen k hisab se" → Rs 20.00 bina rounding galti ke.
+
+**Status:** PR #4 (CI green: pytest + typecheck, lint, 262 Jest tests). Display format `Rs. 300.00` (dot ke saath). Schema v3 purana REAL data convert karta hai. "3 kilo atta 100 rupee ki" NLU total samajhta hai, wo Task 5 mein dekhna hai.
 
 ---
 

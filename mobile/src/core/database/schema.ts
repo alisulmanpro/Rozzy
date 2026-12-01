@@ -1,4 +1,6 @@
-export const DATABASE_VERSION = 2;
+// v3 (Task 2/20): quantities and stock are INTEGER milli-units of the family
+// base unit (kg, litre, piece, packet). See src/domain/quantity.ts.
+export const DATABASE_VERSION = 3;
 
 export const INITIAL_SCHEMA_SQL = `
 CREATE TABLE shops (
@@ -34,8 +36,8 @@ CREATE TABLE products (
   barcode TEXT,
   unit TEXT NOT NULL,
   price_paisa INTEGER NOT NULL CHECK (price_paisa >= 0),
-  stock_quantity REAL NOT NULL DEFAULT 0,
-  low_stock_threshold REAL NOT NULL DEFAULT 0 CHECK (low_stock_threshold >= 0),
+  stock_milli INTEGER NOT NULL DEFAULT 0,
+  low_stock_milli INTEGER NOT NULL DEFAULT 0 CHECK (low_stock_milli >= 0),
   is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -102,7 +104,7 @@ CREATE TABLE bill_items (
   shop_id TEXT NOT NULL,
   product_id TEXT,
   product_name TEXT NOT NULL,
-  quantity REAL NOT NULL CHECK (quantity > 0),
+  quantity_milli INTEGER NOT NULL CHECK (quantity_milli > 0),
   unit TEXT NOT NULL,
   unit_price_paisa INTEGER NOT NULL CHECK (unit_price_paisa >= 0),
   line_total_paisa INTEGER NOT NULL CHECK (line_total_paisa >= 0),
@@ -121,9 +123,9 @@ CREATE TABLE stock_movements (
   movement_type TEXT NOT NULL CHECK (
     movement_type IN ('sale', 'restock', 'adjustment', 'return')
   ),
-  quantity REAL NOT NULL,
-  previous_stock REAL NOT NULL,
-  resulting_stock REAL NOT NULL,
+  quantity_milli INTEGER NOT NULL,
+  previous_stock_milli INTEGER NOT NULL,
+  resulting_stock_milli INTEGER NOT NULL,
   notes TEXT,
   created_at TEXT NOT NULL,
   FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE,

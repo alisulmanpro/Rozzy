@@ -6,6 +6,7 @@ import {
   type PendingCartItem,
 } from '@/shared/utils/pendingCartBridge';
 import type { ProductRecord } from '@/core/database/repositories/productRepository';
+import { buildPendingItem } from '@/shared/utils/voiceCart';
 
 import { makeParsedItem } from './helpers/fixtures';
 
@@ -33,9 +34,9 @@ const mockCatalogue: ProductRecord[] = [
     aliases: ['basmati', 'chawal'],
     barcode: null,
     unit: 'kg',
-    price: 380,
-    stockQuantity: 100,
-    lowStockThreshold: 10,
+    pricePaisa: 38000,
+    stockMilli: 100000,
+    lowStockMilli: 10000,
     isActive: true,
     createdAt: '',
     updatedAt: '',
@@ -47,9 +48,9 @@ const mockCatalogue: ProductRecord[] = [
     aliases: ['sella', 'chawal'],
     barcode: null,
     unit: 'kg',
-    price: 320,
-    stockQuantity: 100,
-    lowStockThreshold: 10,
+    pricePaisa: 32000,
+    stockMilli: 100000,
+    lowStockMilli: 10000,
     isActive: true,
     createdAt: '',
     updatedAt: '',
@@ -61,9 +62,9 @@ const mockCatalogue: ProductRecord[] = [
     aliases: ['chini'],
     barcode: null,
     unit: 'kg',
-    price: 150,
-    stockQuantity: 50,
-    lowStockThreshold: 5,
+    pricePaisa: 15000,
+    stockMilli: 50000,
+    lowStockMilli: 5000,
     isActive: true,
     createdAt: '',
     updatedAt: '',
@@ -93,18 +94,16 @@ describe('clarification state machine', () => {
     expect(resolved?.name).toBe('Basmati Chawal');
 
     // The originally requested quantity (2 kg) must survive staging to the cart.
-    const stagedItem: PendingCartItem = {
-      product: resolved!,
-      quantity: parsed.qty ?? 1,
-      unitPrice: resolved!.price,
-    };
-    await setPendingCartItems([stagedItem]);
+    const stagedItem = buildPendingItem(resolved!, parsed);
+    expect(stagedItem).not.toBeNull();
+    await setPendingCartItems([stagedItem!]);
 
     const cartItems = await consumePendingCartItems();
     expect(cartItems).toHaveLength(1);
     expect(cartItems[0].product.name).toBe('Basmati Chawal');
-    expect(cartItems[0].quantity).toBe(2);
-    expect(cartItems[0].unitPrice).toBe(380);
+    expect(cartItems[0].quantityMilli).toBe(2000);
+    expect(cartItems[0].unit).toBe('kg');
+    expect(cartItems[0].pricing).toEqual({ kind: 'per_unit', pricePaisa: 38000, priceUnit: 'kg' });
   });
 
   it('resolves the other candidate too ("sella wala" -> Sella Chawal)', () => {
@@ -123,8 +122,9 @@ describe('clarification state machine', () => {
     const candidates = matchParsedItemToProduct(parsed, mockCatalogue).candidateProducts;
     const stagedItem: PendingCartItem = {
       product: mockCatalogue[0],
-      quantity: 2,
-      unitPrice: mockCatalogue[0].price,
+      quantityMilli: 2000,
+      unit: 'kg',
+      pricing: { kind: 'per_unit', pricePaisa: mockCatalogue[0].pricePaisa, priceUnit: 'kg' },
     };
     let pendingClarificationCandidates: ProductRecord[] | null = [...candidates];
     await setPendingCartItems([stagedItem]);
@@ -141,8 +141,9 @@ describe('clarification state machine', () => {
   it('cannot duplicate staged items when the same speech event arrives twice', async () => {
     const stagedItem: PendingCartItem = {
       product: mockCatalogue[0],
-      quantity: 2,
-      unitPrice: mockCatalogue[0].price,
+      quantityMilli: 2000,
+      unit: 'kg',
+      pricing: { kind: 'per_unit', pricePaisa: mockCatalogue[0].pricePaisa, priceUnit: 'kg' },
     };
     await setPendingCartItems([stagedItem]);
     const firstConsume = await consumePendingCartItems();
