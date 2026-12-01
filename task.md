@@ -235,16 +235,18 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 - Settings me Punjabi hai, par recognition hamesha `ur-PK`.
 
 **Checklist:**
-- [ ] ⚠️ D2: 5 real phones par test: STT kya text deta hai (Urdu script / Roman / mix). Result `docs/voice-findings.md` me
-- [ ] Normalizer layer (Urdu script → Roman, number words) jis par D2 ka faisla ho
-- [ ] Ruk kar bolna: ek bill session me jama karo. "bas / khatam" ya silence timeout par process
-- [ ] Settings ki language (Urdu/Punjabi) recognition `lang` se joro. Punjabi support check
-- [ ] Unmount/back par recognition abort, `Speech.stop()`, pending items clear
-- [ ] TTS: voice language se chuno, "female" naam par depend nahi. TTS na chale to text feedback
-- [ ] Clarification fix: usi item ki qty, baqi matched items bachao
-- [ ] Mic permission denied / no speech / no network ka saaf message
+- [ ] ⚠️ D2: 5 real phones par test: STT kya text deta hai (Urdu script / Roman / mix). Result `docs/voice-findings.md` me _(template tayyar, phones par test Ali karega)_
+- [x] Normalizer layer (Urdu script → Roman, number words) jis par D2 ka faisla ho _(D2: normalizer abhi banao, phone test se words badhte jayenge)_
+- [x] Ruk kar bolna: ek bill session me jama karo. "bas / khatam" ya silence timeout par process _(Ali ka faisla: "bas / khatam / ho gaya" ya 3 sec chup)_
+- [x] Settings ki language (Urdu/Punjabi) recognition `lang` se joro. Punjabi support check
+- [x] Unmount/back par recognition abort, `Speech.stop()`, pending items clear
+- [x] TTS: voice language se chuno, "female" naam par depend nahi. TTS na chale to text feedback
+- [x] Clarification fix: usi item ki qty, baqi matched items bachao
+- [x] Mic permission denied / no speech / no network ka saaf message
 
 **Done jab:** 3 alag phones par "do kilo ata aur ek kilo cheeni" sahi bill banata hai.
+
+**Status:** code ready, PR neeche. Phone test baaki (sandbox me native build nahi): `docs/voice-findings.md` ke 12 tests 3-5 phones par. Task tab tick hoga jab 3 phones par Done-jab sach ho. Raaste me ek NLU bug mila: "ata" par confidence 0.87 tha (makki ka ata ki wajah se), is liye "do kilo ata aur ek kilo cheeni" hamesha poochta tha. Catalogue ke exact naam ab pakke (confidence 1.0), alag commit me.
 
 ---
 
