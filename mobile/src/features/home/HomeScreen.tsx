@@ -28,7 +28,7 @@ import {
   radii,
   spacing,
 } from '@/shared/theme';
-import { formatMoney } from '@/shared/utils/format';
+import { formatPaisa } from '@/domain/money';
 
 const logoSource = require('../../../assets/rozzy-logo.png');
 
@@ -138,7 +138,7 @@ export default function HomeScreen() {
         <Card style={styles.saleCard}>
           <Text style={styles.saleLabel}>Aaj ki sale</Text>
           <Text style={styles.saleTotal}>
-            {formatMoney(summary.saleTotal)}
+            {formatPaisa(summary.saleTotalPaisa)}
           </Text>
 
           <View style={styles.statsRow}>
@@ -163,7 +163,7 @@ export default function HomeScreen() {
                 Udhaar baqi
               </Text>
               <Text style={styles.statValue}>
-                {formatMoney(summary.udhaarTotal)}
+                {formatPaisa(summary.udhaarTotalPaisa)}
               </Text>
             </Pressable>
           </View>

@@ -18,6 +18,8 @@ import { parseSentence } from '@/api';
 import { listProducts, type ProductRecord } from '@/core/database/repositories/productRepository';
 import { matchParsedItemToProduct, normalizeName } from '@/shared/utils/productMatcher';
 import { setPendingCartItems, clearPendingCartItems, type PendingCartItem } from '@/shared/utils/pendingCartBridge';
+import { buildPendingItem, describePendingItem } from '@/shared/utils/voiceCart';
+import type { ParsedItem } from '@/types';
 import {
   colors,
   fonts,
@@ -48,7 +50,8 @@ export default function VoiceScreen() {
   // Clarification state machine: stores candidates from an ambiguous match
   // so the merchant's next reply can be resolved against them.
   const pendingClarificationCandidatesRef = useRef<ProductRecord[] | null>(null);
-  const pendingClarificationQtyRef = useRef<number>(1);
+  // What was said (quantity, unit, price) in the sentence that needed a clarification
+  const pendingClarificationItemRef = useRef<ParsedItem | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -191,15 +194,26 @@ export default function VoiceScreen() {
       if (resolvedProduct) {
         // Merchant's reply identified a unique product → stage it
         pendingClarificationCandidatesRef.current = null;
-        const qty = pendingClarificationQtyRef.current;
-        const pendingItem: PendingCartItem = {
-          product: resolvedProduct,
-          quantity: qty,
-          unitPrice: resolvedProduct.price,
-        };
+        const pendingItem = buildPendingItem(
+          resolvedProduct,
+          pendingClarificationItemRef.current,
+        );
+
+        if (!pendingItem) {
+          const retryMsg = `${resolvedProduct.name} ki quantity ya rate samajh nahi aaya. Baraye meherbani poori baat dobara batayein.`;
+          pendingClarificationCandidatesRef.current = null;
+          pendingClarificationItemRef.current = null;
+          setMessage(retryMsg);
+          await speakFemaleTTS(retryMsg);
+          setIsProcessingNlu(false);
+          isProcessingRef.current = false;
+          return;
+        }
+
+        pendingClarificationItemRef.current = null;
         await setPendingCartItems([pendingItem]);
 
-        const confirmMsg = `${qty} ${resolvedProduct.unit} ${resolvedProduct.name} bill mein shaamil kar diya.`;
+        const confirmMsg = `${describePendingItem(pendingItem)} bill mein shaamil kar diya.`;
         setMessage(confirmMsg);
         await speakFemaleTTS(confirmMsg, () => {
           router.navigate('/bill');
@@ -240,20 +254,25 @@ export default function VoiceScreen() {
       const clarifications: string[] = [];
       // Track the first ambiguous result so we can store its candidates for the next turn
       let firstAmbiguousResult: ReturnType<typeof matchParsedItemToProduct> | null = null;
+      let firstAmbiguousItem: ParsedItem | null = null;
 
       for (const item of parseResult.items) {
         const matchRes = matchParsedItemToProduct(item, catalogue);
 
         if (matchRes.status === 'exact' && matchRes.product) {
-          matchedPendingItems.push({
-            product: matchRes.product,
-            quantity: matchRes.matchedQuantity,
-            unitPrice: matchRes.product.price,
-          });
+          if (matchRes.unit && matchRes.pricing) {
+            matchedPendingItems.push({
+              product: matchRes.product,
+              quantityMilli: matchRes.quantityMilli,
+              unit: matchRes.unit,
+              pricing: matchRes.pricing,
+            });
+          }
         } else if (matchRes.clarificationMessage) {
           clarifications.push(matchRes.clarificationMessage);
           if (matchRes.status === 'ambiguous' && !firstAmbiguousResult) {
             firstAmbiguousResult = matchRes;
+            firstAmbiguousItem = item;
           }
         }
       }
@@ -265,8 +284,8 @@ export default function VoiceScreen() {
         // If the first issue was ambiguous, store candidates so the next turn resolves it
         if (firstAmbiguousResult && firstAmbiguousResult.candidateProducts.length > 1) {
           pendingClarificationCandidatesRef.current = firstAmbiguousResult.candidateProducts;
-          // Store the quantity from the parsed item (default 1 if not present)
-          pendingClarificationQtyRef.current = parseResult.items[0]?.qty ?? 1;
+          // Keep what was said (quantity, unit, price) for the product the shopkeeper picks next.
+          pendingClarificationItemRef.current = firstAmbiguousItem;
           // Reset dedup so the follow-up reply is not blocked
           lastProcessedTranscriptRef.current = '';
         }
@@ -282,7 +301,7 @@ export default function VoiceScreen() {
         await setPendingCartItems(matchedPendingItems);
 
         const summaryNames = matchedPendingItems
-          .map((i) => `${i.quantity} ${i.product.unit} ${i.product.name}`)
+          .map(describePendingItem)
           .join(', ');
 
         const confirmMsg = `${summaryNames} bill mein shaamil kar diye hain. Bill screen par check karein.`;
@@ -430,7 +449,7 @@ export default function VoiceScreen() {
     pendingReplyRef.current = null;
     isProcessingRef.current = false;
     pendingClarificationCandidatesRef.current = null;
-    pendingClarificationQtyRef.current = 1;
+    pendingClarificationItemRef.current = null;
     // Cancellation safety: ensure no pending items are staged
     void clearPendingCartItems();
     Speech.stop();
@@ -446,7 +465,7 @@ export default function VoiceScreen() {
     pendingReplyRef.current = null;
     isProcessingRef.current = false;
     pendingClarificationCandidatesRef.current = null;
-    pendingClarificationQtyRef.current = 1;
+    pendingClarificationItemRef.current = null;
     Speech.stop();
 
     if (isRecognizing) {

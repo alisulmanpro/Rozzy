@@ -11,6 +11,8 @@ import {
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { router, useFocusEffect } from 'expo-router';
 
+import { formatPaisa } from '@/domain/money';
+import { formatQuantity } from '@/domain/quantity';
 import Screen from '@/shared/components/Screen';
 import SearchBar from '@/shared/components/SearchBar';
 import {
@@ -210,16 +212,16 @@ function ProductCard({
         </View>
 
         <View style={styles.cardPricing}>
-          <Text style={styles.cardPrice}>{`Rs ${product.price}`}</Text>
+          <Text style={styles.cardPrice}>{formatPaisa(product.pricePaisa)}</Text>
           <Text style={styles.cardUnit}>{`per ${product.unit}`}</Text>
           <Text
             style={[
               styles.cardStock,
-              product.stockQuantity < 0 && styles.negativeStock,
-              product.stockQuantity === 0 && styles.zeroStock,
+              product.stockMilli < 0 && styles.negativeStock,
+              product.stockMilli === 0 && styles.zeroStock,
             ]}
           >
-            {`Stock: ${product.stockQuantity} ${product.unit}`}
+            {`Stock: ${formatQuantity(product.stockMilli, product.unit)} ${product.unit}`}
           </Text>
         </View>
       </View>

@@ -9,7 +9,6 @@ export type CustomerRecord = {
   name: string;
   phone: string | null;
   outstandingPaisa: number;
-  outstanding: number;
   created_at: string;
   updated_at: string;
 };
@@ -38,7 +37,6 @@ function mapCustomer(row: CustomerRow): CustomerRecord {
     name: row.name,
     phone: row.phone,
     outstandingPaisa,
-    outstanding: outstandingPaisa / 100,
     created_at: row.created_at,
     updated_at: row.updated_at,
   };

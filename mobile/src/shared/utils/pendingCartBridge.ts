@@ -1,9 +1,19 @@
+import type { LinePricing } from '@/domain/billing';
 import type { ProductRecord } from '@/core/database/repositories/productRepository';
+import type { ProductUnit } from '@/shared/data/products';
 
+/**
+ * One voice line waiting to be reviewed on the Bill screen.
+ * It keeps what the shopkeeper said: the spoken unit (2 piece stays "piece")
+ * and the spoken price (or the catalogue price when no price was said).
+ */
 export interface PendingCartItem {
   product: ProductRecord;
-  quantity: number;
-  unitPrice: number;
+  /** Milli-units, see domain/quantity.ts */
+  quantityMilli: number;
+  /** The unit the quantity was said in. */
+  unit: ProductUnit;
+  pricing: LinePricing;
 }
 
 const STORAGE_KEY_PENDING_CART = 'rozzy:pending_voice_cart_items';

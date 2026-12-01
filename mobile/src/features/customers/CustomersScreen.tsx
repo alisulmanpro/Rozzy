@@ -24,7 +24,7 @@ import {
   radii,
   spacing,
 } from '@/shared/theme';
-import { formatMoney } from '@/shared/utils/format';
+import { formatPaisa, sumPaisa } from '@/domain/money';
 
 function initialsOf(name: string): string {
   return name
@@ -65,9 +65,8 @@ export default function CustomersScreen() {
     }, [loadCustomers, search]),
   );
 
-  const udhaarTotal = customers.reduce(
-    (sum, customer) => sum + Math.max(0, customer.outstanding),
-    0,
+  const udhaarTotalPaisa = sumPaisa(
+    customers.map((customer) => Math.max(0, customer.outstandingPaisa)),
   );
 
   return (
@@ -77,7 +76,7 @@ export default function CustomersScreen() {
           <View style={styles.headerText}>
             <Text style={styles.title}>Customers</Text>
             <Text style={styles.subtitle}>
-              {`Udhaar baqi · ${formatMoney(udhaarTotal)}`}
+              {`Udhaar baqi · ${formatPaisa(udhaarTotalPaisa)}`}
             </Text>
           </View>
 
@@ -200,21 +199,21 @@ export default function CustomersScreen() {
                   <Text
                     style={[
                       styles.balanceAmount,
-                      customer.outstanding <= 0 && styles.balanceAmountGreen,
+                      customer.outstandingPaisa <= 0 && styles.balanceAmountGreen,
                     ]}
                   >
-                    {formatMoney(Math.abs(customer.outstanding))}
+                    {formatPaisa(Math.abs(customer.outstandingPaisa))}
                   </Text>
                   <Text
                     style={[
                       styles.balanceLabel,
-                      customer.outstanding < 0 && styles.balanceLabelAdvance,
-                      customer.outstanding === 0 && styles.balanceLabelZero,
+                      customer.outstandingPaisa < 0 && styles.balanceLabelAdvance,
+                      customer.outstandingPaisa === 0 && styles.balanceLabelZero,
                     ]}
                   >
-                    {customer.outstanding > 0
+                    {customer.outstandingPaisa > 0
                       ? 'Udhaar'
-                      : customer.outstanding < 0
+                      : customer.outstandingPaisa < 0
                         ? 'Advance'
                         : 'Bebaak'}
                   </Text>

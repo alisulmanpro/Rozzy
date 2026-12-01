@@ -11,7 +11,7 @@ import {
   radii,
   spacing,
 } from '@/shared/theme';
-import { formatRupees } from '@/shared/utils/format';
+import { formatPaisa, rupeesToPaisa } from '@/domain/money';
 
 type BillCardProps = {
   bill: BillRecord | Bill;
@@ -80,7 +80,7 @@ export default function BillCard({ bill, showDate = false }: BillCardProps) {
       </View>
 
       <View style={styles.right}>
-        <Text style={styles.total}>{formatRupees(bill.total)}</Text>
+        <Text style={styles.total}>{formatPaisa(databaseBill ? bill.total_paisa : rupeesToPaisa(bill.total))}</Text>
         <Text style={[styles.tag, isPaid ? styles.tagPaid : styles.tagUdhaar]}>
           {paymentLabel}
         </Text>

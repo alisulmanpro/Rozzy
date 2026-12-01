@@ -28,7 +28,8 @@ import {
   radii,
   spacing,
 } from '@/shared/theme';
-import { formatRupees } from '@/shared/utils/format';
+import { formatPaisa } from '@/domain/money';
+import { formatStoredQuantity } from '@/domain/quantity';
 
 const logoSource = require('../../../assets/rozzy-logo.png');
 
@@ -142,11 +143,7 @@ export default function BillDoneScreen() {
     );
   }
 
-  const subtotal = bill.subtotal_paisa / 100;
-  const discount = bill.discount_paisa / 100;
-  const total = bill.total_paisa / 100;
-  const paid = bill.paid_paisa / 100;
-  const remaining = Math.max(0, total - paid);
+  const remainingPaisa = Math.max(0, bill.total_paisa - bill.paid_paisa);
 
   return (
     <Screen>
@@ -182,7 +179,7 @@ export default function BillDoneScreen() {
           <View style={styles.divider} />
 
           <View style={styles.totalBlock}>
-            <Text style={styles.totalAmount}>{formatRupees(total)}</Text>
+            <Text style={styles.totalAmount}>{formatPaisa(bill.total_paisa)}</Text>
             <Text style={styles.totalLabel}>Kul Raqam</Text>
             <Text style={styles.statusText}>
               {bill.payment_status === 'paid'
@@ -213,11 +210,11 @@ export default function BillDoneScreen() {
                 <View style={styles.receiptItemDetails}>
                   <Text style={styles.receiptItemName}>{item.product_name}</Text>
                   <Text style={styles.receiptItemMeta}>
-                    {item.quantity} {item.unit} × {formatRupees(item.unit_price_paisa / 100)}
+                    {formatStoredQuantity(item.quantity_milli, item.unit)} {item.unit} × {formatPaisa(item.unit_price_paisa)}
                   </Text>
                 </View>
                 <Text style={styles.receiptItemAmount}>
-                  {formatRupees(item.line_total_paisa / 100)}
+                  {formatPaisa(item.line_total_paisa)}
                 </Text>
               </View>
             ))}
@@ -228,11 +225,11 @@ export default function BillDoneScreen() {
           <View style={styles.summaryList}>
             <View style={[styles.summaryRow, styles.summaryRowBorder]}>
               <Text style={styles.summaryLabel}>Subtotal</Text>
-              <Text style={styles.summaryValue}>{formatRupees(subtotal)}</Text>
+              <Text style={styles.summaryValue}>{formatPaisa(bill.subtotal_paisa)}</Text>
             </View>
             <View style={[styles.summaryRow, styles.summaryRowBorder]}>
               <Text style={styles.summaryLabel}>Discount</Text>
-              <Text style={styles.summaryValue}>{formatRupees(discount)}</Text>
+              <Text style={styles.summaryValue}>{formatPaisa(bill.discount_paisa)}</Text>
             </View>
             <View style={[styles.summaryRow, styles.summaryRowBorder]}>
               <Text style={styles.summaryLabel}>Customer</Text>
@@ -240,12 +237,12 @@ export default function BillDoneScreen() {
             </View>
             <View style={[styles.summaryRow, styles.summaryRowBorder]}>
               <Text style={styles.summaryLabel}>Received ({paymentLabel(bill.payment_method)})</Text>
-              <Text style={styles.summaryValue}>{formatRupees(paid)}</Text>
+              <Text style={styles.summaryValue}>{formatPaisa(bill.paid_paisa)}</Text>
             </View>
             <View style={styles.summaryRowLast}>
               <Text style={styles.summaryLabel}>Remaining</Text>
-              <Text style={[styles.summaryValue, remaining > 0 && styles.remainingValue]}>
-                {formatRupees(remaining)}
+              <Text style={[styles.summaryValue, remainingPaisa > 0 && styles.remainingValue]}>
+                {formatPaisa(remainingPaisa)}
               </Text>
             </View>
           </View>

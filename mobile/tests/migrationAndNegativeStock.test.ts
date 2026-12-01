@@ -81,15 +81,15 @@ const V1_SCHEMA_SQL = `
 `;
 
 describe('database schema, migration and negative stock', () => {
-  it('creates a fresh v2 database that allows negative stock and has no FK violations', () => {
+  it('creates a fresh v3 database that allows negative stock and has no FK violations', () => {
     const rawDb = openMemoryDb();
 
-    // Run initial schema (v2)
+    // Run initial schema (v3)
     rawDb.exec(INITIAL_SCHEMA_SQL);
     rawDb.exec(`PRAGMA user_version = ${DATABASE_VERSION};`);
 
     const version = rawDb.prepare('PRAGMA user_version;').get() as { user_version: number };
-    expect(version.user_version).toBe(2);
+    expect(version.user_version).toBe(3);
 
     // stock_movements table exists
     const stockMovementsTable = rawDb
@@ -100,19 +100,19 @@ describe('database schema, migration and negative stock', () => {
     // products table accepts negative stock
     rawDb.exec(`
       INSERT INTO shops (id, name, created_at, updated_at) VALUES ('shop1', 'Test Shop', datetime('now'), datetime('now'));
-      INSERT INTO products (id, shop_id, name, unit, price_paisa, stock_quantity, low_stock_threshold, is_active, created_at, updated_at)
-      VALUES ('p1', 'shop1', 'Aata', 'kg', 12000, -5, 0, 1, datetime('now'), datetime('now'));
+      INSERT INTO products (id, shop_id, name, unit, price_paisa, stock_milli, low_stock_milli, is_active, created_at, updated_at)
+      VALUES ('p1', 'shop1', 'Aata', 'kg', 12000, -5000, 0, 1, datetime('now'), datetime('now'));
     `);
-    const prod = rawDb.prepare("SELECT stock_quantity FROM products WHERE id = 'p1'").get() as {
-      stock_quantity: number;
+    const prod = rawDb.prepare("SELECT stock_milli FROM products WHERE id = 'p1'").get() as {
+      stock_milli: number;
     };
-    expect(prod.stock_quantity).toBe(-5);
+    expect(prod.stock_milli).toBe(-5000);
 
     const fkCheck = rawDb.prepare('PRAGMA foreign_key_check;').all();
     expect(fkCheck).toHaveLength(0);
   });
 
-  it('migrates a populated v1 database (bills + bill_items) to v2 without losing data', async () => {
+  it('migrates a populated v1 database (bills + bill_items) to v3 without losing data', async () => {
     const rawDb = openMemoryDb();
     const db = createExpoDbAdapter(rawDb);
 
@@ -148,7 +148,8 @@ describe('database schema, migration and negative stock', () => {
     await migrateDatabase(db as any);
 
     const newVersion = rawDb.prepare('PRAGMA user_version;').get() as { user_version: number };
-    expect(newVersion.user_version).toBe(2);
+    expect(newVersion.user_version).toBe(DATABASE_VERSION);
+    expect(newVersion.user_version).toBe(3);
 
     // Foreign key enforcement is back ON after migration
     const fkStatus = rawDb.prepare('PRAGMA foreign_keys;').get() as { foreign_keys: number };
@@ -160,19 +161,22 @@ describe('database schema, migration and negative stock', () => {
     // Existing data preserved
     const p1 = rawDb.prepare("SELECT * FROM products WHERE id = 'prod_1'").get();
     expect(p1.name).toBe('Chawal Basmati');
-    expect(p1.stock_quantity).toBe(10);
+    expect(p1.stock_milli).toBe(10000); // 10 kg
+    expect(p1.low_stock_milli).toBe(2000);
 
     const p2 = rawDb.prepare("SELECT * FROM products WHERE id = 'prod_2'").get();
     expect(p2.name).toBe('Sugar');
-    expect(p2.stock_quantity).toBe(0);
+    expect(p2.stock_milli).toBe(0);
 
     const bi = rawDb.prepare("SELECT * FROM bill_items WHERE id = 'bi_mig_1'").get();
     expect(bi.product_id).toBe('prod_1');
+    expect(bi.quantity_milli).toBe(1000); // 1 kg
+    expect(bi.line_total_paisa).toBe(25000);
 
     // Negative stock is now allowed
-    rawDb.exec("UPDATE products SET stock_quantity = -3 WHERE id = 'prod_2';");
-    const p2After = rawDb.prepare("SELECT stock_quantity FROM products WHERE id = 'prod_2'").get();
-    expect(p2After.stock_quantity).toBe(-3);
+    rawDb.exec("UPDATE products SET stock_milli = -3000 WHERE id = 'prod_2';");
+    const p2After = rawDb.prepare("SELECT stock_milli FROM products WHERE id = 'prod_2'").get();
+    expect(p2After.stock_milli).toBe(-3000);
 
     // stock_movements table exists after migration
     const movements = rawDb
@@ -184,13 +188,13 @@ describe('database schema, migration and negative stock', () => {
   it('keeps stock history when a bill is deleted (bill_id becomes NULL) and cascades bill items', () => {
     const rawDb = openMemoryDb();
     rawDb.exec(INITIAL_SCHEMA_SQL);
-    rawDb.exec('PRAGMA user_version = 2;');
+    rawDb.exec(`PRAGMA user_version = ${DATABASE_VERSION};`);
 
     rawDb.exec(`
       INSERT INTO shops (id, name, created_at, updated_at) VALUES ('shop_bill', 'Bismillah Store', datetime('now'), datetime('now'));
       INSERT INTO device_settings (setting_key, setting_value, updated_at) VALUES ('active_shop_id', 'shop_bill', datetime('now'));
-      INSERT INTO products (id, shop_id, name, unit, price_paisa, stock_quantity, low_stock_threshold, is_active, created_at, updated_at)
-      VALUES ('p_zero', 'shop_bill', 'Dal Chana', 'kg', 20000, 0, 2, 1, datetime('now'), datetime('now'));
+      INSERT INTO products (id, shop_id, name, unit, price_paisa, stock_milli, low_stock_milli, is_active, created_at, updated_at)
+      VALUES ('p_zero', 'shop_bill', 'Dal Chana', 'kg', 20000, 0, 2000, 1, datetime('now'), datetime('now'));
     `);
 
     const billId = 'bill_to_delete';
@@ -208,13 +212,13 @@ describe('database schema, migration and negative stock', () => {
         'paid', 'cash', NULL, '${now}', '${now}'
       );
 
-      UPDATE products SET stock_quantity = stock_quantity - 3, updated_at = '${now}' WHERE id = 'p_zero' AND shop_id = '${shopId}';
+      UPDATE products SET stock_milli = stock_milli - 3000, updated_at = '${now}' WHERE id = 'p_zero' AND shop_id = '${shopId}';
 
-      INSERT INTO stock_movements (id, shop_id, product_id, bill_id, movement_type, quantity, previous_stock, resulting_stock, notes, created_at)
-      VALUES ('sm_del_1', '${shopId}', 'p_zero', '${billId}', 'sale', -3, 0, -3, 'Sale in Bill #001', '${now}');
+      INSERT INTO stock_movements (id, shop_id, product_id, bill_id, movement_type, quantity_milli, previous_stock_milli, resulting_stock_milli, notes, created_at)
+      VALUES ('sm_del_1', '${shopId}', 'p_zero', '${billId}', 'sale', -3000, 0, -3000, 'Sale in Bill #001', '${now}');
 
-      INSERT INTO bill_items (id, bill_id, shop_id, product_id, product_name, quantity, unit, unit_price_paisa, line_total_paisa, created_at)
-      VALUES ('bi_del_1', '${billId}', '${shopId}', 'p_zero', 'Dal Chana', 3, 'kg', 20000, 60000, '${now}');
+      INSERT INTO bill_items (id, bill_id, shop_id, product_id, product_name, quantity_milli, unit, unit_price_paisa, line_total_paisa, created_at)
+      VALUES ('bi_del_1', '${billId}', '${shopId}', 'p_zero', 'Dal Chana', 3000, 'kg', 20000, 60000, '${now}');
     `);
 
     const smBefore = rawDb.prepare("SELECT * FROM stock_movements WHERE id = 'sm_del_1'").get();
@@ -228,9 +232,9 @@ describe('database schema, migration and negative stock', () => {
     expect(smAfter).toBeTruthy();
     expect(smAfter.bill_id).toBeNull();
     expect(smAfter.shop_id).toBe(shopId);
-    expect(smAfter.quantity).toBe(-3);
-    expect(smAfter.previous_stock).toBe(0);
-    expect(smAfter.resulting_stock).toBe(-3);
+    expect(smAfter.quantity_milli).toBe(-3000);
+    expect(smAfter.previous_stock_milli).toBe(0);
+    expect(smAfter.resulting_stock_milli).toBe(-3000);
 
     // bill_items cascade
     const biAfter = rawDb.prepare("SELECT * FROM bill_items WHERE id = 'bi_del_1'").get();
@@ -243,21 +247,21 @@ describe('database schema, migration and negative stock', () => {
   it('isolates shops: deleting Shop A removes its data and leaves Shop B untouched', () => {
     const rawDb = openMemoryDb();
     rawDb.exec(INITIAL_SCHEMA_SQL);
-    rawDb.exec('PRAGMA user_version = 2;');
+    rawDb.exec(`PRAGMA user_version = ${DATABASE_VERSION};`);
 
     rawDb.exec(`
       INSERT INTO shops (id, name, created_at, updated_at) VALUES ('shop_a', 'Shop A', datetime('now'), datetime('now'));
       INSERT INTO shops (id, name, created_at, updated_at) VALUES ('shop_b', 'Shop B', datetime('now'), datetime('now'));
 
-      INSERT INTO products (id, shop_id, name, unit, price_paisa, stock_quantity, low_stock_threshold, is_active, created_at, updated_at)
-      VALUES ('p_a', 'shop_a', 'Item A', 'kg', 1000, 10, 0, 1, datetime('now'), datetime('now'));
-      INSERT INTO products (id, shop_id, name, unit, price_paisa, stock_quantity, low_stock_threshold, is_active, created_at, updated_at)
-      VALUES ('p_b', 'shop_b', 'Item B', 'kg', 2000, 20, 0, 1, datetime('now'), datetime('now'));
+      INSERT INTO products (id, shop_id, name, unit, price_paisa, stock_milli, low_stock_milli, is_active, created_at, updated_at)
+      VALUES ('p_a', 'shop_a', 'Item A', 'kg', 1000, 10000, 0, 1, datetime('now'), datetime('now'));
+      INSERT INTO products (id, shop_id, name, unit, price_paisa, stock_milli, low_stock_milli, is_active, created_at, updated_at)
+      VALUES ('p_b', 'shop_b', 'Item B', 'kg', 2000, 20000, 0, 1, datetime('now'), datetime('now'));
 
-      INSERT INTO stock_movements (id, shop_id, product_id, bill_id, movement_type, quantity, previous_stock, resulting_stock, notes, created_at)
-      VALUES ('sm_a', 'shop_a', 'p_a', NULL, 'adjustment', 10, 0, 10, 'Initial', datetime('now'));
-      INSERT INTO stock_movements (id, shop_id, product_id, bill_id, movement_type, quantity, previous_stock, resulting_stock, notes, created_at)
-      VALUES ('sm_b', 'shop_b', 'p_b', NULL, 'adjustment', 20, 0, 20, 'Initial', datetime('now'));
+      INSERT INTO stock_movements (id, shop_id, product_id, bill_id, movement_type, quantity_milli, previous_stock_milli, resulting_stock_milli, notes, created_at)
+      VALUES ('sm_a', 'shop_a', 'p_a', NULL, 'adjustment', 10000, 0, 10000, 'Initial', datetime('now'));
+      INSERT INTO stock_movements (id, shop_id, product_id, bill_id, movement_type, quantity_milli, previous_stock_milli, resulting_stock_milli, notes, created_at)
+      VALUES ('sm_b', 'shop_b', 'p_b', NULL, 'adjustment', 20000, 0, 20000, 'Initial', datetime('now'));
     `);
 
     rawDb.exec("DELETE FROM shops WHERE id = 'shop_a';");
@@ -276,13 +280,13 @@ describe('database schema, migration and negative stock', () => {
   it('records stock movements in order (5 -> 2 -> -2) and rolls back completely on failure', () => {
     const rawDb = openMemoryDb();
     rawDb.exec(INITIAL_SCHEMA_SQL);
-    rawDb.exec('PRAGMA user_version = 2;');
+    rawDb.exec(`PRAGMA user_version = ${DATABASE_VERSION};`);
 
     // Seed shop & product with initial stock 5
     rawDb.exec(`
       INSERT INTO shops VALUES ('shop_c', 'Store C', 'LHE', 'Roman Urdu', NULL, datetime('now'), datetime('now'));
-      INSERT INTO products (id, shop_id, name, unit, price_paisa, stock_quantity, low_stock_threshold, is_active, created_at, updated_at)
-      VALUES ('p_audit', 'shop_c', 'Chai', 'pack', 50000, 5, 1, 1, datetime('now'), datetime('now'));
+      INSERT INTO products (id, shop_id, name, unit, price_paisa, stock_milli, low_stock_milli, is_active, created_at, updated_at)
+      VALUES ('p_audit', 'shop_c', 'Chai', 'pack', 50000, 5000, 1000, 1, datetime('now'), datetime('now'));
     `);
 
     // Simulates the atomic UPDATE ... RETURNING logic used when a bill is created
@@ -294,11 +298,11 @@ describe('database schema, migration and negative stock', () => {
           .prepare(
             `
           UPDATE products
-          SET stock_quantity = stock_quantity - ?, updated_at = ?
+          SET stock_milli = stock_milli - ?, updated_at = ?
           WHERE id = ? AND shop_id = ? AND is_active = 1
           RETURNING
-            stock_quantity AS resulting_stock,
-            (stock_quantity + ?) AS previous_stock
+            stock_milli AS resulting_stock,
+            (stock_milli + ?) AS previous_stock
         `,
           )
           .get(quantity, now, 'p_audit', 'shop_c', quantity) as {
@@ -320,7 +324,7 @@ describe('database schema, migration and negative stock', () => {
         rawDb
           .prepare(
             `
-          INSERT INTO stock_movements (id, shop_id, product_id, bill_id, movement_type, quantity, previous_stock, resulting_stock, notes, created_at)
+          INSERT INTO stock_movements (id, shop_id, product_id, bill_id, movement_type, quantity_milli, previous_stock_milli, resulting_stock_milli, notes, created_at)
           VALUES (?, ?, ?, ?, 'sale', ?, ?, ?, ?, ?)
         `,
           )
@@ -345,17 +349,17 @@ describe('database schema, migration and negative stock', () => {
     }
 
     // First sale: 3 units
-    const res1 = recordSale('b_seq_1', '001', 3);
-    expect(res1.previous_stock).toBe(5);
-    expect(res1.resulting_stock).toBe(2);
+    const res1 = recordSale('b_seq_1', '001', 3000);
+    expect(res1.previous_stock).toBe(5000);
+    expect(res1.resulting_stock).toBe(2000);
 
     // Second sale: 4 units (crosses into negative stock)
-    const res2 = recordSale('b_seq_2', '002', 4);
-    expect(res2.previous_stock).toBe(2);
-    expect(res2.resulting_stock).toBe(-2);
+    const res2 = recordSale('b_seq_2', '002', 4000);
+    expect(res2.previous_stock).toBe(2000);
+    expect(res2.resulting_stock).toBe(-2000);
 
-    const finalProduct = rawDb.prepare("SELECT stock_quantity FROM products WHERE id = 'p_audit'").get();
-    expect(finalProduct.stock_quantity).toBe(-2);
+    const finalProduct = rawDb.prepare("SELECT stock_milli FROM products WHERE id = 'p_audit'").get();
+    expect(finalProduct.stock_milli).toBe(-2000);
 
     // Stock movement records in exact order
     const movements = rawDb
@@ -364,14 +368,14 @@ describe('database schema, migration and negative stock', () => {
     expect(movements).toHaveLength(2);
 
     // Movement 1: 5 -> 2
-    expect(movements[0].previous_stock).toBe(5);
-    expect(movements[0].resulting_stock).toBe(2);
-    expect(movements[0].quantity).toBe(-3);
+    expect(movements[0].previous_stock_milli).toBe(5000);
+    expect(movements[0].resulting_stock_milli).toBe(2000);
+    expect(movements[0].quantity_milli).toBe(-3000);
 
     // Movement 2: 2 -> -2
-    expect(movements[1].previous_stock).toBe(2);
-    expect(movements[1].resulting_stock).toBe(-2);
-    expect(movements[1].quantity).toBe(-4);
+    expect(movements[1].previous_stock_milli).toBe(2000);
+    expect(movements[1].resulting_stock_milli).toBe(-2000);
+    expect(movements[1].quantity_milli).toBe(-4000);
 
     // Rollback when the movement insert fails
     let failed = false;
@@ -382,7 +386,7 @@ describe('database schema, migration and negative stock', () => {
         .prepare(
           `
         UPDATE products
-        SET stock_quantity = stock_quantity - 10, updated_at = ?
+        SET stock_milli = stock_milli - 10000, updated_at = ?
         WHERE id = 'p_audit' AND shop_id = 'shop_c'
       `,
         )
@@ -390,7 +394,7 @@ describe('database schema, migration and negative stock', () => {
 
       // Simulate failure during movement insert (invalid foreign key)
       rawDb.exec(
-        "INSERT INTO stock_movements (id, shop_id, product_id, bill_id, movement_type, quantity, previous_stock, resulting_stock, created_at) VALUES ('sm_fail', 'non_existent_shop', 'p_audit', NULL, 'sale', -10, -2, -12, datetime('now'));",
+        "INSERT INTO stock_movements (id, shop_id, product_id, bill_id, movement_type, quantity_milli, previous_stock_milli, resulting_stock_milli, created_at) VALUES ('sm_fail', 'non_existent_shop', 'p_audit', NULL, 'sale', -10000, -2000, -12000, datetime('now'));",
       );
       rawDb.exec('COMMIT;');
     } catch {
@@ -399,8 +403,8 @@ describe('database schema, migration and negative stock', () => {
     }
 
     expect(failed).toBe(true);
-    const rolledBackProduct = rawDb.prepare("SELECT stock_quantity FROM products WHERE id = 'p_audit'").get();
-    expect(rolledBackProduct.stock_quantity).toBe(-2);
+    const rolledBackProduct = rawDb.prepare("SELECT stock_milli FROM products WHERE id = 'p_audit'").get();
+    expect(rolledBackProduct.stock_milli).toBe(-2000);
 
     const finalMovements = rawDb
       .prepare("SELECT count(*) as c FROM stock_movements WHERE product_id = 'p_audit'")

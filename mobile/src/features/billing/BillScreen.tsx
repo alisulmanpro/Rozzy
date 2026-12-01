@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -28,7 +28,19 @@ import {
   listCustomers,
   type CustomerRecord,
 } from '@/core/database/repositories/customerRepository';
+import { formatPaisa } from '@/domain/money';
+import { formatQuantity } from '@/domain/quantity';
 import { consumePendingCartItems } from '@/shared/utils/pendingCartBridge';
+import {
+  addPendingToCart,
+  addProductToCart,
+  cartCreateBillItem,
+  cartLineInput,
+  parseMoneyText,
+  previewCart,
+  releaseFixedTotal,
+  type CartItem,
+} from './cart';
 import {
   colors,
   fonts,
@@ -37,23 +49,13 @@ import {
   radii,
   spacing,
 } from '@/shared/theme';
-import { formatMoney } from '@/shared/utils/format';
-
-type CartItem = {
-  product: ProductRecord;
-  quantity: string;
-  unitPrice: string;
-};
-
-const parseAmount = (value: string) => {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
-};
 
 export default function BillScreen() {
   const [products, setProducts] = useState<ProductRecord[]>([]);
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
+  const cartKeyRef = useRef(0);
+  const nextCartKey = () => `line-${(cartKeyRef.current += 1)}`;
   const [search, setSearch] = useState('');
   const [customerSearch, setCustomerSearch] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerRecord | null>(null);
@@ -91,29 +93,7 @@ export default function BillScreen() {
         const pendingItems = await consumePendingCartItems();
         if (!active || pendingItems.length === 0) return;
 
-        setCart((current) => {
-          let updated = [...current];
-
-          for (const pending of pendingItems) {
-            const existingIndex = updated.findIndex((i) => i.product.id === pending.product.id);
-            if (existingIndex >= 0) {
-              const currentQty = parseAmount(updated[existingIndex].quantity);
-              const newQty = currentQty + pending.quantity;
-              updated[existingIndex] = {
-                ...updated[existingIndex],
-                quantity: String(newQty),
-              };
-            } else {
-              updated.push({
-                product: pending.product,
-                quantity: String(pending.quantity),
-                unitPrice: String(pending.unitPrice),
-              });
-            }
-          }
-
-          return updated;
-        });
+        setCart((current) => addPendingToCart(current, pendingItems, nextCartKey));
       };
 
       void importPendingVoiceItems();
@@ -124,76 +104,49 @@ export default function BillScreen() {
     }, [loadData]),
   );
 
-  const subtotal = useMemo(
-    () =>
-      cart.reduce(
-        (sum, item) =>
-          sum + parseAmount(item.quantity) * parseAmount(item.unitPrice),
-        0,
-      ),
-    [cart],
-  );
+  const discountPaisa = parseMoneyText(discount) ?? 0;
+  const paidInput = paidAmount.trim() === '' ? null : (parseMoneyText(paidAmount) ?? 0);
 
-  const discountValue = parseAmount(discount);
-  const total = Math.max(0, subtotal - discountValue);
-  const paid = paidAmount.trim() === '' ? (paymentType === 'Cash' ? total : 0) : parseAmount(paidAmount);
-  const outstanding = Math.max(0, total - paid);
+  // The same function createBill uses, so what you see is what gets saved.
+  const preview = useMemo(
+    () => previewCart(cart, discountPaisa, null),
+    [cart, discountPaisa],
+  );
+  const subtotalPaisa = preview.totals.subtotalPaisa;
+  const totalPaisa = Math.max(0, preview.totals.totalPaisa);
+  const paidPaisa = paidInput ?? (paymentType === 'Cash' ? totalPaisa : 0);
+  const outstandingPaisa = Math.max(0, totalPaisa - paidPaisa);
 
   const addProduct = (product: ProductRecord) => {
-    setCart((current) => {
-      const existing = current.find((item) => item.product.id === product.id);
-
-      if (existing) {
-        const nextQuantity = parseAmount(existing.quantity) + 1;
-
-        return current.map((item) =>
-          item.product.id === product.id
-            ? { ...item, quantity: String(nextQuantity) }
-            : item,
-        );
-      }
-
-      return [
-        ...current,
-        {
-          product,
-          quantity: '1',
-          unitPrice: String(product.price),
-        },
-      ];
-    });
+    setCart((current) => addProductToCart(current, product, nextCartKey));
   };
 
   const updateCartItem = (
-    productId: string,
-    field: 'quantity' | 'unitPrice',
+    key: string,
+    field: 'quantity' | 'price',
     value: string,
   ) => {
     if (value !== '' && !/^\d*\.?\d*$/.test(value)) return;
     setCart((current) =>
       current.map((item) =>
-        item.product.id === productId ? { ...item, [field]: value } : item,
+        item.key === key ? { ...releaseFixedTotal(item), [field]: value } : item,
       ),
     );
   };
 
-  const removeCartItem = (productId: string) => {
-    setCart((current) => current.filter((item) => item.product.id !== productId));
+  const removeCartItem = (key: string) => {
+    setCart((current) => current.filter((item) => item.key !== key));
   };
 
   const executeSaveBill = async () => {
     try {
       setSaving(true);
       const bill = await createBill({
-        items: cart.map((item) => ({
-          productId: item.product.id,
-          quantity: Number(item.quantity),
-          unitPrice: Number(item.unitPrice),
-        })),
+        items: cart.map(cartCreateBillItem),
         customerId: selectedCustomer?.id ?? null,
-        discount: discountValue,
-        paidAmount: paid,
-        paymentMethod: paid > 0 ? paymentMethod : null,
+        discountPaisa,
+        paidPaisa,
+        paymentMethod: paidPaisa > 0 ? paymentMethod : null,
       });
 
       router.replace({
@@ -217,52 +170,55 @@ export default function BillScreen() {
       return;
     }
 
-    const insufficientItems: { name: string; requested: number; available: number; unit: string }[] = [];
+    const insufficientItems: { name: string; requested: string; available: string; unit: string }[] = [];
 
     for (const item of cart) {
-      const quantity = Number(item.quantity);
+      const line = cartLineInput(item);
 
-      if (!Number.isFinite(quantity) || quantity <= 0) {
+      if (!line) {
         Alert.alert(
-          'Quantity ghalat hai',
-          `${item.product.name} ki quantity zero se zyada honi chahiye.`,
+          'Quantity ya rate ghalat hai',
+          `${item.product.name} ki quantity aur rate sahi enter karein.`,
         );
         return;
       }
 
-      if (quantity > item.product.stockQuantity) {
-        insufficientItems.push({
-          name: item.product.name,
-          requested: quantity,
-          available: item.product.stockQuantity,
-          unit: item.product.unit,
-        });
-      }
+      const lineIsFree =
+        line.pricing.kind === 'total'
+          ? line.pricing.totalPaisa <= 0
+          : line.pricing.pricePaisa <= 0;
 
-      const unitPrice = Number(item.unitPrice);
-
-      if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+      if (lineIsFree) {
         Alert.alert(
           'Rate ghalat hai',
           `${item.product.name} ka rate Rs 0 se zyada enter karein.`,
         );
         return;
       }
+
+      if (line.quantityMilli > item.product.stockMilli) {
+        insufficientItems.push({
+          name: item.product.name,
+          requested: formatQuantity(line.quantityMilli, item.unit),
+          available: formatQuantity(item.product.stockMilli, item.unit),
+          unit: item.unit,
+        });
+      }
     }
 
-    if (discountValue > subtotal) {
+    if (preview.totals.issues.includes('discount_exceeds_subtotal')) {
       Alert.alert('Discount ghalat hai', 'Discount subtotal se zyada nahi ho sakta.');
       return;
     }
-    if (paid > total) {
+    if (paidPaisa > totalPaisa) {
       Alert.alert('Payment ghalat hai', 'Received amount total se zyada nahi ho sakta.');
       return;
     }
-    if (outstanding > 0 && !selectedCustomer) {
+    if (outstandingPaisa > 0 && !selectedCustomer) {
       Alert.alert('Customer select karein', 'Udhaar ya partial payment ke liye customer zaroori hai.');
       return;
     }
-    if (paid > 0 && !paymentMethod) {
+    if (paidPaisa > 0 && !paymentMethod) {
       Alert.alert('Payment method', 'Payment method select karein.');
       return;
     }
@@ -358,15 +314,15 @@ export default function BillScreen() {
                   <View style={styles.productInfo}>
                     <Text style={styles.productName}>{product.name}</Text>
                     <Text style={styles.productMeta}>
-                      {formatMoney(product.price)} / {product.unit} · Stock:{' '}
+                      {formatPaisa(product.pricePaisa)} / {product.unit} · Stock:{' '}
                       <Text
                         style={[
                           styles.stockHighlight,
-                          product.stockQuantity < 0 && styles.negativeStock,
-                          product.stockQuantity === 0 && styles.zeroStock,
+                          product.stockMilli < 0 && styles.negativeStock,
+                          product.stockMilli === 0 && styles.zeroStock,
                         ]}
                       >
-                        {product.stockQuantity}
+                        {formatQuantity(product.stockMilli, product.unit)}
                       </Text>
                     </Text>
                   </View>
@@ -389,58 +345,61 @@ export default function BillScreen() {
             <Text style={styles.mutedText}>Products list se items add karein.</Text>
           ) : (
             <View style={styles.cartList}>
-              {cart.map((item) => (
-                <View key={item.product.id} style={styles.cartCard}>
-                  <View style={styles.cartHeader}>
-                    <Text style={styles.productName}>{item.product.name}</Text>
-                    <Pressable onPress={() => removeCartItem(item.product.id)}>
-                      <Ionicons name="trash-outline" size={19} color={colors.orangeText} />
-                    </Pressable>
+              {cart.map((item, index) => {
+                const lineInput = cartLineInput(item);
+                const lineTotal = preview.lineTotals[index];
+                const outOfStock =
+                  lineInput !== null && lineInput.quantityMilli > item.product.stockMilli;
+
+                return (
+                  <View key={item.key} style={styles.cartCard}>
+                    <View style={styles.cartHeader}>
+                      <Text style={styles.productName}>{item.product.name}</Text>
+                      <Pressable onPress={() => removeCartItem(item.key)}>
+                        <Ionicons name="trash-outline" size={19} color={colors.orangeText} />
+                      </Pressable>
+                    </View>
+                    <View style={styles.cartInputs}>
+                      <View style={styles.cartInputGroup}>
+                        <Text style={styles.inputLabel}>Quantity ({item.unit})</Text>
+                        <TextInput
+                          value={item.quantity}
+                          onChangeText={(value) => updateCartItem(item.key, 'quantity', value)}
+                          keyboardType="decimal-pad"
+                          style={styles.cartInput}
+                        />
+                      </View>
+                      <View style={styles.cartInputGroup}>
+                        <Text style={styles.inputLabel}>Rate (Rs / {item.priceUnit})</Text>
+                        <TextInput
+                          value={item.price}
+                          onChangeText={(value) => updateCartItem(item.key, 'price', value)}
+                          keyboardType="decimal-pad"
+                          style={styles.cartInput}
+                        />
+                      </View>
+                      <View style={styles.lineTotal}>
+                        <Text style={styles.inputLabel}>Amount</Text>
+                        <Text style={styles.lineAmount}>
+                          {lineTotal === null ? '—' : formatPaisa(lineTotal)}
+                        </Text>
+                      </View>
+                    </View>
+                    {outOfStock && lineInput && (
+                      <View style={styles.stockWarningBox}>
+                        <Ionicons name="alert-circle-outline" size={16} color="#DC2626" />
+                        <Text style={styles.stockWarningText}>
+                          Stock se zyada quantity hai ·{' '}
+                          {item.product.stockMilli <= 0
+                            ? `Abhi stock available nahi hai (${formatQuantity(item.product.stockMilli, item.product.unit)} ${item.product.unit})`
+                            : `Available: ${formatQuantity(item.product.stockMilli, item.product.unit)} ${item.product.unit}`}{' '}
+                          (Maangi gayi: {item.quantity || 0} {item.unit})
+                        </Text>
+                      </View>
+                    )}
                   </View>
-                  <View style={styles.cartInputs}>
-                    <View style={styles.cartInputGroup}>
-                      <Text style={styles.inputLabel}>Quantity ({item.product.unit})</Text>
-                      <TextInput
-                        value={item.quantity}
-                        onChangeText={(value) =>
-                          updateCartItem(item.product.id, 'quantity', value)
-                        }
-                        keyboardType="decimal-pad"
-                        style={styles.cartInput}
-                      />
-                    </View>
-                    <View style={styles.cartInputGroup}>
-                      <Text style={styles.inputLabel}>Rate (Rs)</Text>
-                      <TextInput
-                        value={item.unitPrice}
-                        onChangeText={(value) =>
-                          updateCartItem(item.product.id, 'unitPrice', value)
-                        }
-                        keyboardType="decimal-pad"
-                        style={styles.cartInput}
-                      />
-                    </View>
-                    <View style={styles.lineTotal}>
-                      <Text style={styles.inputLabel}>Amount</Text>
-                      <Text style={styles.lineAmount}>
-                        {formatMoney(parseAmount(item.quantity) * parseAmount(item.unitPrice))}
-                      </Text>
-                    </View>
-                  </View>
-                  {parseAmount(item.quantity) > item.product.stockQuantity && (
-                    <View style={styles.stockWarningBox}>
-                      <Ionicons name="alert-circle-outline" size={16} color="#DC2626" />
-                      <Text style={styles.stockWarningText}>
-                        Stock se zyada quantity hai ·{' '}
-                        {item.product.stockQuantity <= 0
-                          ? `Abhi stock available nahi hai (${item.product.stockQuantity} ${item.product.unit})`
-                          : `Available: ${item.product.stockQuantity} ${item.product.unit}`}{' '}
-                        (Maangi gayi: {item.quantity || 0} {item.product.unit})
-                      </Text>
-                    </View>
-                  )}
-                </View>
-              ))}
+                );
+              })}
             </View>
           )}
 
@@ -511,7 +470,7 @@ export default function BillScreen() {
               />
             </>
           ) : null}
-          {paid > 0 ? (
+          {paidPaisa > 0 ? (
             <>
               <Text style={styles.inputLabel}>Payment method</Text>
               <SegmentedControl
@@ -528,7 +487,7 @@ export default function BillScreen() {
           <Text style={styles.sectionTitle}>Bill summary</Text>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Subtotal</Text>
-            <Text style={styles.summaryValue}>{formatMoney(subtotal)}</Text>
+            <Text style={styles.summaryValue}>{formatPaisa(subtotalPaisa)}</Text>
           </View>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Discount (Rs)</Text>
@@ -541,16 +500,16 @@ export default function BillScreen() {
           </View>
           <View style={styles.summaryRow}>
             <Text style={styles.totalLabel}>Total</Text>
-            <Text style={styles.totalAmount}>{formatMoney(total)}</Text>
+            <Text style={styles.totalAmount}>{formatPaisa(totalPaisa)}</Text>
           </View>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Received</Text>
-            <Text style={styles.summaryValue}>{formatMoney(paid)}</Text>
+            <Text style={styles.summaryValue}>{formatPaisa(paidPaisa)}</Text>
           </View>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Remaining</Text>
-            <Text style={[styles.summaryValue, outstanding > 0 && styles.outstanding]}>
-              {formatMoney(outstanding)}
+            <Text style={[styles.summaryValue, outstandingPaisa > 0 && styles.outstanding]}>
+              {formatPaisa(outstandingPaisa)}
             </Text>
           </View>
         </ScrollView>
@@ -568,7 +527,7 @@ export default function BillScreen() {
             {saving ? (
               <ActivityIndicator color={colors.white} />
             ) : (
-              <Text style={styles.saveButtonText}>Bill save karein · {formatMoney(total)}</Text>
+              <Text style={styles.saveButtonText}>Bill save karein · {formatPaisa(totalPaisa)}</Text>
             )}
           </Pressable>
         </View>

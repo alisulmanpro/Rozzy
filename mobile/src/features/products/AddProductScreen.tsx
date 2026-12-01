@@ -13,6 +13,12 @@ import {
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import {
+  MoneyError,
+  paisaToInputText,
+  rupeesToPaisa,
+} from '@/domain/money';
+import { formatQuantity, parseQuantityMilli } from '@/domain/quantity';
 import Screen from '@/shared/components/Screen';
 import { UNITS } from '@/shared/data/products';
 import type { ProductUnit } from '@/shared/data/products';
@@ -65,8 +71,8 @@ export default function AddProductScreen() {
 
         setName(product.name);
         setUnit(product.unit);
-        setPrice(String(product.price));
-        setStock(String(product.stockQuantity));
+        setPrice(paisaToInputText(product.pricePaisa));
+        setStock(formatQuantity(product.stockMilli, product.unit));
         setAliases(product.aliases);
       } catch (loadError) {
         if (!isActive) return;
@@ -110,24 +116,27 @@ export default function AddProductScreen() {
   const saveProduct = async () => {
     if (isSaving || isLoadingProduct) return;
 
-    const parsedPrice = Number(price);
-    const parsedStock = stock.trim() === '' ? 0 : Number(stock);
-
     if (!name.trim()) {
       setError('Cheez ka naam enter karein.');
       return;
     }
 
-    if (
-      price.trim() === '' ||
-      !Number.isFinite(parsedPrice) ||
-      parsedPrice < 0
-    ) {
+    let pricePaisa: number;
+    try {
+      if (price.trim() === '') throw new MoneyError('rate missing');
+      pricePaisa = rupeesToPaisa(price);
+    } catch {
       setError('Sahi rate enter karein.');
       return;
     }
 
-    if (!Number.isFinite(parsedStock)) {
+    let stockMilli: number;
+    try {
+      stockMilli =
+        stock.trim() === ''
+          ? 0
+          : parseQuantityMilli(stock, unit, { allowNegative: true, allowZero: true });
+    } catch {
       setError('Sahi stock quantity enter karein.');
       return;
     }
@@ -140,8 +149,8 @@ export default function AddProductScreen() {
         name: name.trim(),
         aliases,
         unit,
-        price: parsedPrice,
-        stockQuantity: parsedStock,
+        pricePaisa,
+        stockMilli,
       };
 
       if (isEditMode && productId) {

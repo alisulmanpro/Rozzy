@@ -6,9 +6,9 @@ import {
 } from './billRepository';
 
 export type DashboardSummary = {
-  saleTotal: number;
+  saleTotalPaisa: number;
   billCount: number;
-  udhaarTotal: number;
+  udhaarTotalPaisa: number;
   recentBills: BillRecord[];
 };
 
@@ -98,9 +98,9 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
   const recentBills = await listBills('', 3, 0);
 
   return {
-    saleTotal: (salesRow?.sale_total_paisa ?? 0) / 100,
+    saleTotalPaisa: salesRow?.sale_total_paisa ?? 0,
     billCount: salesRow?.bill_count ?? 0,
-    udhaarTotal: (outstandingRow?.outstanding_paisa ?? 0) / 100,
+    udhaarTotalPaisa: outstandingRow?.outstanding_paisa ?? 0,
     recentBills,
   };
 }
