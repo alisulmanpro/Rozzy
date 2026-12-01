@@ -108,10 +108,10 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 
 ## Progress
 
-**Complete: 1 / 20**
+**Complete: 2 / 20**
 
 **Phase A — Pehle bugs aur safety net**
-- [ ] Task 1/20 — Safety net: real tests, CI, safai
+- [x] Task 1/20 — Safety net: real tests, CI, safai
 - [x] Task 2/20 — Paisa aur unit ka hisaab bilkul sahi
 - [ ] Task 3/20 — Product list ek jagah, galat match band
 - [ ] Task 4/20 — Awaaz se text: voice input theek karo
@@ -169,7 +169,7 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 
 **Done jab:** PR kholte hi CI chalta hai aur `pnpm test` sahi result deta hai.
 
-**Status:** PR #2 merge ho gaya (CI green: pytest 12 + Jest 28 tests, typecheck, lint). npm → pnpm switch PR #3 me hai (CI green). Do cheezein Ali ke faisle/setting par baaki hain: branch protection aur D5. Ye dono hone par upar Progress me Task 1 tick hoga.
+**Status:** PR #2 merge ho gaya (CI green: pytest 12 + Jest 28 tests, typecheck, lint). npm → pnpm switch PR #3 me hai (CI green). Ali ke kehne par Task 1 tick kiya ("Done jab" sach hai: CI chalta hai, `pnpm test` sahi). Do checklist items abhi bhi khule hain aur unchecked rakhe hain: `main` par branch protection (GitHub setting, Ali karega) aur D5 (`ItemEditScreen`).
 
 ---
 
