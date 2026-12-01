@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
@@ -16,16 +16,27 @@ import EnergyCore from './components/EnergyCore';
 import VoiceTestingPanel from './components/VoiceTestingPanel';
 import CustomItemSheet from './components/CustomItemSheet';
 import { parseSentence } from '@/api';
-import { createProduct, listProducts, type ProductRecord } from '@/core/database/repositories/productRepository';
-import { matchParsedItemToProduct } from '@/shared/utils/productMatcher';
+import { createProduct, listProducts } from '@/core/database/repositories/productRepository';
+import { getActiveShop } from '@/core/database/repositories/shopRepository';
 import { setPendingCartItems, clearPendingCartItems, type PendingCartItem } from '@/shared/utils/pendingCartBridge';
-import { buildPendingItem, describePendingItem, interpretClarificationReply } from '@/shared/utils/voiceCart';
+import { buildPendingItem, describePendingItem } from '@/shared/utils/voiceCart';
 import {
   customItemToProductInput,
   draftFromSpoken,
   type CustomItemDraft,
 } from '@/shared/utils/customItem';
 import type { ParsedItem } from '@/types';
+import {
+  answerQuestion,
+  nextStep,
+  retryMessage,
+  startTurn,
+  type TurnState,
+} from './clarificationQueue';
+import { describeRecognitionError } from './voiceErrors';
+import { BillSession } from './billSession';
+import { pickRecognitionLanguage } from './voiceSession';
+import { pickVoice } from './voiceTts';
 import {
   colors,
   fonts,
@@ -35,7 +46,10 @@ import {
   spacing,
 } from '@/shared/theme';
 
-type FemaleVoice = Speech.Voice;
+/** The voice the shopkeeper picked in the voice panel (kept from before). */
+const SELECTED_VOICE_KEY = 'rozzy:selected-female-voice';
+/** If the phone's text-to-speech says nothing for this long, show the text and carry on. */
+const TTS_START_TIMEOUT_MS = 6000;
 
 export default function VoiceScreen() {
   const [isStarting, setIsStarting] = useState(false);
@@ -45,8 +59,11 @@ export default function VoiceScreen() {
   const [isProcessingNlu, setIsProcessingNlu] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [transcript, setTranscript] = useState('');
+  // What the phone really heard when it was in Urdu script (shown small under the Roman text)
+  const [heardRaw, setHeardRaw] = useState('');
   const [message, setMessage] = useState('');
   const [selectedVoiceId, setSelectedVoiceId] = useState<string | null>(null);
+  const [languageLabel, setLanguageLabel] = useState('Roman Urdu');
 
   // "Custom item banao" form: what was said that is not in the shop, plus the items that did match
   const [customItem, setCustomItem] = useState<{
@@ -58,35 +75,105 @@ export default function VoiceScreen() {
   const [customError, setCustomError] = useState<string | null>(null);
   const [customBusy, setCustomBusy] = useState(false);
 
-  const pendingReplyRef = useRef<string | null>(null);
-  const isProcessingRef = useRef<boolean>(false);
-  const lastProcessedTranscriptRef = useRef<string>('');
-  const femaleVoiceRef = useRef<FemaleVoice | null>(null);
+  const mountedRef = useRef(true);
+  // Goes up every time everything is stopped, so an answer that comes back late is thrown away.
+  const epochRef = useRef(0);
+  const isProcessingRef = useRef(false);
+  // The bill is added to the Bill screen's cart: its items must not be cleared when this screen closes.
+  const committedRef = useRef(false);
 
-  // Clarification state machine: stores candidates from an ambiguous match
-  // so the merchant's next reply can be resolved against them.
-  const pendingClarificationCandidatesRef = useRef<ProductRecord[] | null>(null);
-  // What was said (quantity, unit, price) in the sentence that needed a clarification
-  const pendingClarificationItemRef = useRef<ParsedItem | null>(null);
+  // The sentence that is waiting for answers (which product? haan / nahi), see clarificationQueue.ts
+  const turnRef = useRef<TurnState | null>(null);
+
+  const voiceRef = useRef<Speech.Voice | null>(null);
+  const voiceLookedUpRef = useRef(false);
+  const ttsWatchRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearTimer = (ref: { current: ReturnType<typeof setTimeout> | null }) => {
+    if (ref.current) {
+      clearTimeout(ref.current);
+      ref.current = null;
+    }
+  };
+
+  // One bill session: everything said until "bas", 3 seconds of silence or the stop tap (see billSession.ts)
+  const [session] = useState(
+    () =>
+      new BillSession(
+        {
+          start: (lang) =>
+            ExpoSpeechRecognitionModule.start({
+              lang,
+              interimResults: true,
+              continuous: true,
+              maxAlternatives: 1,
+              volumeChangeEventOptions: {
+                enabled: true,
+                intervalMillis: 100,
+              },
+            }),
+          stop: () => ExpoSpeechRecognitionModule.stop(),
+          abort: () => ExpoSpeechRecognitionModule.abort(),
+        },
+        {
+          onTranscript: () => {},
+          onMessage: () => {},
+          onSentence: () => {},
+        },
+      ),
+  );
+
+  /**
+   * Stops the microphone, the voice and everything waiting, and clears the pending bill items
+   * (unless they were already handed to the Bill screen). B10: the back button used to leave
+   * the microphone and the voice running.
+   */
+  const stopEverything = useCallback((keepCart = false) => {
+    epochRef.current += 1;
+
+    session.dispose();
+    clearTimer(ttsWatchRef);
+
+    turnRef.current = null;
+    isProcessingRef.current = false;
+    setIsProcessingNlu(false);
+    setIsAssistantSpeaking(false);
+    setIsRecognizing(false);
+    setIsSpeaking(false);
+    setAudioLevel(0);
+
+    Speech.stop();
+    if (!keepCart && !committedRef.current) void clearPendingCartItems();
+  }, [session]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    committedRef.current = false;
+
+    return () => {
+      mountedRef.current = false;
+      stopEverything();
+    };
+  }, [stopEverything]);
 
   useEffect(() => {
     let cancelled = false;
 
-    const restoreSelectedVoice = async () => {
+    const restore = async () => {
       try {
-        const savedVoiceId = await AsyncStorage.getItem(
-          'rozzy:selected-female-voice',
-        );
+        const [savedVoiceId, shop] = await Promise.all([
+          AsyncStorage.getItem(SELECTED_VOICE_KEY),
+          getActiveShop().catch(() => null),
+        ]);
 
+        if (cancelled) return;
+        if (shop?.language) setLanguageLabel(shop.language);
         if (!savedVoiceId) return;
 
         const availableVoices = await Speech.getAvailableVoicesAsync();
-        const savedVoice = availableVoices.find(
-          (voice) => voice.identifier === savedVoiceId,
-        );
+        const savedVoice = availableVoices.find((voice) => voice.identifier === savedVoiceId);
 
         if (!cancelled && savedVoice) {
-          femaleVoiceRef.current = savedVoice;
+          voiceRef.current = savedVoice;
           setSelectedVoiceId(savedVoice.identifier);
         }
       } catch {
@@ -94,69 +181,82 @@ export default function VoiceScreen() {
       }
     };
 
-    void restoreSelectedVoice();
+    void restore();
 
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const speakFemaleTTS = async (text: string, onFinish?: () => void) => {
+  /**
+   * Says the text out loud. The text is ALWAYS shown too, so if the phone has no working
+   * text-to-speech the shopkeeper still reads it (B12), and the flow carries on.
+   */
+  const speak = async (text: string, onFinish?: () => void, show = true) => {
+    if (!mountedRef.current) return;
+    if (show) setMessage(text);
+
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimer(ttsWatchRef);
+      if (mountedRef.current) onFinish?.();
+    };
+
+    const couldNotSpeak = () => {
+      if (mountedRef.current) {
+        setIsAssistantSpeaking(false);
+        setAudioLevel(0);
+        setMessage(`${text}\n\n(Rozzy ki awaaz play nahi ho saki, isliye likh kar dikhaya hai.)`);
+      }
+      finish();
+    };
+
     try {
-      let selectedVoice = femaleVoiceRef.current;
+      let voice = voiceRef.current;
 
-      if (!selectedVoice) {
+      if (!voice && !voiceLookedUpRef.current) {
         const voices = await Speech.getAvailableVoicesAsync();
-
-        // Strict Female Urdu/Hindi TTS logic (never fall back to male voice)
-        selectedVoice =
-          voices.find(
-            (voice) =>
-              /female|woman/i.test(voice.name) &&
-              /^(ur|hi)(-|$)/i.test(voice.language),
-          ) ?? null;
-
-        femaleVoiceRef.current = selectedVoice;
+        voiceLookedUpRef.current = true;
+        voice = pickVoice(voices, null);
+        voiceRef.current = voice;
       }
 
-      if (!selectedVoice) {
-        setMessage(
-          'Phone par verified female Urdu/Hindi voice nahi mili. Android Text-to-speech settings mein female voice install karein.',
-        );
-        if (onFinish) onFinish();
-        return;
-      }
+      if (!mountedRef.current) return;
+
+      // some phones never answer when they have no speech engine: do not wait for ever
+      clearTimer(ttsWatchRef);
+      ttsWatchRef.current = setTimeout(couldNotSpeak, TTS_START_TIMEOUT_MS);
 
       Speech.speak(text, {
-        voice: selectedVoice.identifier,
-        language: selectedVoice.language,
+        ...(voice ? { voice: voice.identifier } : {}),
+        language: voice?.language ?? 'ur-PK',
         pitch: 1,
         rate: 0.9,
         onStart: () => {
+          clearTimer(ttsWatchRef);
+          if (!mountedRef.current) return;
           setIsAssistantSpeaking(true);
           setAudioLevel(0.65);
         },
         onDone: () => {
-          setIsAssistantSpeaking(false);
-          setAudioLevel(0);
-          if (onFinish) onFinish();
+          if (mountedRef.current) {
+            setIsAssistantSpeaking(false);
+            setAudioLevel(0);
+          }
+          finish();
         },
         onStopped: () => {
+          clearTimer(ttsWatchRef);
+          if (!mountedRef.current) return;
           setIsAssistantSpeaking(false);
           setAudioLevel(0);
         },
-        onError: () => {
-          setIsAssistantSpeaking(false);
-          setAudioLevel(0);
-          setMessage('Rozzy ki voice play nahi ho saki.');
-          if (onFinish) onFinish();
-        },
+        onError: couldNotSpeak,
       });
     } catch {
-      setIsAssistantSpeaking(false);
-      setAudioLevel(0);
-      setMessage('Phone ki text-to-speech service available nahi hai.');
-      if (onFinish) onFinish();
+      couldNotSpeak();
     }
   };
 
@@ -169,17 +269,25 @@ export default function VoiceScreen() {
   ) => {
     setCustomError(null);
     setCustomItem({ item: spoken, spokenName, staged, draft: draftFromSpoken(spoken, spokenName) });
-    setMessage(intro);
-    await speakFemaleTTS(intro);
+    await speak(intro);
   };
 
   /** Puts the items into the bill screen's cart and goes there. */
   const finishWithItems = async (items: PendingCartItem[], text: string) => {
     if (items.length > 0) {
+      committedRef.current = false;
       await setPendingCartItems(items);
     }
-    setMessage(text);
-    await speakFemaleTTS(text, items.length > 0 ? () => router.navigate('/bill') : undefined);
+
+    await speak(
+      text,
+      items.length > 0
+        ? () => {
+            committedRef.current = true;
+            router.navigate('/bill');
+          }
+        : undefined,
+    );
   };
 
   const submitCustomItem = async (draft: CustomItemDraft) => {
@@ -227,229 +335,126 @@ export default function VoiceScreen() {
     );
   };
 
-  /**
-   * Processes the final transcript through NLU, product matching, and cart bridging.
-   */
-  const processFinalTranscript = async (finalText: string) => {
-    const trimmed = finalText.trim();
-    if (!trimmed) return;
+  /** Asks the next question, opens the new-item form, or adds the bill (see clarificationQueue.ts). */
+  const continueTurn = async (turn: TurnState) => {
+    const step = nextStep(turn);
 
-    // Deduplication check: prevent processing identical transcripts in the same session.
-    // Exception: if a clarification is pending, the reply MUST be processed even if it
-    // looks identical to the previous transcript (edge case: merchant says the same word twice).
-    if (isProcessingRef.current) return;
-    if (!pendingClarificationCandidatesRef.current && lastProcessedTranscriptRef.current === trimmed) {
+    if (step.kind === 'ask') {
+      turnRef.current = turn;
+      await speak(step.message);
       return;
     }
 
-    isProcessingRef.current = true;
-    lastProcessedTranscriptRef.current = trimmed;
-    setIsProcessingNlu(true);
+    turnRef.current = null;
 
-    // ── CLARIFICATION RESOLUTION PATH ────────────────────────────────────────
-    // If there is a pending ambiguous clarification, try to resolve the merchant's
-    // reply against the stored candidate list WITHOUT calling the NLU backend.
-    if (pendingClarificationCandidatesRef.current) {
-      const candidates = pendingClarificationCandidatesRef.current;
-      const answer = interpretClarificationReply(trimmed, candidates);
-
-      if (answer.kind === 'product') {
-        // Merchant's reply identified a unique product → stage it
-        const resolvedProduct = answer.product;
-        pendingClarificationCandidatesRef.current = null;
-        const pendingItem = buildPendingItem(
-          resolvedProduct,
-          pendingClarificationItemRef.current,
-        );
-
-        if (!pendingItem) {
-          const retryMsg = `${resolvedProduct.name} ki quantity ya rate samajh nahi aaya. Baraye meherbani poori baat dobara batayein.`;
-          pendingClarificationCandidatesRef.current = null;
-          pendingClarificationItemRef.current = null;
-          setMessage(retryMsg);
-          await speakFemaleTTS(retryMsg);
-          setIsProcessingNlu(false);
-          isProcessingRef.current = false;
-          return;
-        }
-
-        pendingClarificationItemRef.current = null;
-        await setPendingCartItems([pendingItem]);
-
-        const confirmMsg = `${describePendingItem(pendingItem)} bill mein shaamil kar diya.`;
-        setMessage(confirmMsg);
-        await speakFemaleTTS(confirmMsg, () => {
-          router.navigate('/bill');
-        });
-      } else if (answer.kind === 'no' && pendingClarificationItemRef.current) {
-        // "Nahi": none of the suggested products is meant -> make a custom item instead
-        const spoken = pendingClarificationItemRef.current;
-        pendingClarificationCandidatesRef.current = null;
-        pendingClarificationItemRef.current = null;
-        openCustomItem(spoken, [], 'Theek hai, naya item bana lete hain.');
-      } else {
-        // Could not resolve uniquely → ask again
-        const candidateNames = candidates.map((c) => c.name).join(' ya ');
-        const retryMsg =
-          candidates.length === 1
-            ? `Samajh nahi aayi. ${candidateNames}? Haan ya nahi bolein.`
-            : `Samajh nahi aayi. Baraye meherbani batayein: ${candidateNames}?`;
-        setMessage(retryMsg);
-        await speakFemaleTTS(retryMsg);
-        // Keep pendingClarificationCandidatesRef set so the next reply is also resolved here
-      }
-
-      setIsProcessingNlu(false);
-      isProcessingRef.current = false;
-      return;
-    }
-    // ── END CLARIFICATION RESOLUTION ─────────────────────────────────────────
-
-    setMessage('NLU process ho raha hai…');
-
-    try {
-      // 1. Call existing FastAPI /parse endpoint
-      const parseResult = await parseSentence(trimmed);
-
-      if (!parseResult.items || parseResult.items.length === 0) {
-        setMessage('Koi cheez samajh nahi aayi. Baraye meherbani dobara batayein.');
-        await speakFemaleTTS('Koi cheez samajh nahi aayi. Baraye meherbani dobara batayein.');
-        setIsProcessingNlu(false);
-        isProcessingRef.current = false;
-        return;
-      }
-
-      // 2. Fetch active SQLite catalogue for product matching
-      const catalogue: ProductRecord[] = await listProducts('');
-
-      const matchedPendingItems: PendingCartItem[] = [];
-      const clarifications: string[] = [];
-      // Things that are not in the shop at all: offered as a custom item
-      const notFound: { item: ParsedItem; spokenName: string | null; message: string }[] = [];
-      // Track the first question we must ask, so its candidates are kept for the next turn
-      let firstAsked: ReturnType<typeof matchParsedItemToProduct> | null = null;
-      let firstAskedItem: ParsedItem | null = null;
-
-      for (const item of parseResult.items) {
-        const matchRes = matchParsedItemToProduct(item, catalogue);
-
-        if (matchRes.status === 'exact' && matchRes.product) {
-          if (matchRes.unit && matchRes.pricing) {
-            matchedPendingItems.push({
-              product: matchRes.product,
-              quantityMilli: matchRes.quantityMilli,
-              unit: matchRes.unit,
-              pricing: matchRes.pricing,
-            });
-          }
-        } else if (matchRes.status === 'not_found') {
-          notFound.push({
-            item,
-            spokenName: matchRes.spokenName,
-            message: matchRes.clarificationMessage ?? '',
-          });
-        } else if (matchRes.clarificationMessage) {
-          clarifications.push(matchRes.clarificationMessage);
-          if (
-            (matchRes.status === 'ambiguous' || matchRes.status === 'needs_review') &&
-            !firstAsked
-          ) {
-            firstAsked = matchRes;
-            firstAskedItem = item;
-          }
-        }
-      }
-
-      // 3a. Something must be confirmed or chosen first (ambiguous, not sure, bad unit or rate)
-      if (clarifications.length > 0) {
-        const clarificationText = [...clarifications, ...notFound.map((n) => n.message)]
-          .filter(Boolean)
-          .join(' Aur ');
-        setMessage(clarificationText);
-        // Keep the question's candidates so the next turn resolves it
-        if (firstAsked && firstAsked.candidateProducts.length >= 1) {
-          pendingClarificationCandidatesRef.current = firstAsked.candidateProducts;
-          // Keep what was said (quantity, unit, price) for the product the shopkeeper picks next.
-          pendingClarificationItemRef.current = firstAskedItem;
-          // Reset dedup so the follow-up reply is not blocked
-          lastProcessedTranscriptRef.current = '';
-        }
-        // Ask clarification via female TTS, then wait for merchant's next turn
-        await speakFemaleTTS(clarificationText);
-        setIsProcessingNlu(false);
-        isProcessingRef.current = false;
-        return;
-      }
-
-      // 3b. Not in the shop: offer a custom item (name + rate) instead of only "say it again"
-      if (notFound.length > 0) {
-        const first = notFound[0];
-        const rest = notFound.length > 1 ? ' Baqi cheezein baad mein dobara bolein.' : '';
-        await openCustomItem(
-          first.item,
-          matchedPendingItems,
-          `${first.spokenName ? `${first.spokenName} ` : 'Yeh cheez '}aap ke products mein nahi mili. Naam aur rate likh kar naya item bana lein.${rest}`,
-          first.spokenName,
-        );
-        setIsProcessingNlu(false);
-        isProcessingRef.current = false;
-        return;
-      }
-
-      if (matchedPendingItems.length > 0) {
-        // Safe staging: populate bridge so BillScreen will import into cart for merchant review
-        await setPendingCartItems(matchedPendingItems);
-
-        const summaryNames = matchedPendingItems
-          .map(describePendingItem)
-          .join(', ');
-
-        const confirmMsg = `${summaryNames} bill mein shaamil kar diye hain. Bill screen par check karein.`;
-        setMessage(confirmMsg);
-
-        // Speak confirmation then transition to BillScreen for merchant review
-        await speakFemaleTTS(confirmMsg, () => {
-          router.navigate('/bill');
-        });
-      } else {
-        const noMatchMsg = 'Koi product match nahi hua. Baraye meherbani dobara batayein.';
-        setMessage(noMatchMsg);
-        await speakFemaleTTS(noMatchMsg);
-      }
-    } catch (err) {
-      const errMsg = err instanceof Error ? err.message : 'NLU backend tak rasai nahi ho saki.';
-      setMessage(`Masla: ${errMsg}. Likh kar bill banayein.`);
-      await speakFemaleTTS('NLU backend se rabta nahi ho saka. Likh kar bill banayein.');
-    } finally {
-      setIsProcessingNlu(false);
-      isProcessingRef.current = false;
+    if (step.kind === 'custom') {
+      await openCustomItem(step.item, turn.staged, step.message, step.spokenName);
+    } else if (step.kind === 'done') {
+      await finishWithItems(step.items, step.message);
+    } else {
+      await speak(step.message);
     }
   };
 
+  /**
+   * Sends the sentence of one bill session through the NLU, product matching and the cart bridge.
+   * While a question is open, the sentence is the answer to it instead.
+   */
+  const processFinalTranscript = async (sentence: string) => {
+    if (!sentence.trim() || isProcessingRef.current) return;
+
+    const epoch = epochRef.current;
+    const isStale = () => !mountedRef.current || epoch !== epochRef.current;
+
+    isProcessingRef.current = true;
+    setIsProcessingNlu(true);
+
+    try {
+      const open = turnRef.current;
+
+      if (open) {
+        // the shopkeeper is answering "haan / nahi / which one?": no NLU call needed
+        const { turn, understood } = answerQuestion(open, sentence);
+
+        if (!understood) {
+          await speak(retryMessage(open));
+          return;
+        }
+
+        await continueTurn(turn);
+        return;
+      }
+
+      setMessage('NLU process ho raha hai…');
+
+      const parseResult = await parseSentence(sentence);
+      if (isStale()) return;
+
+      if (!parseResult.items || parseResult.items.length === 0) {
+        await speak('Koi cheez samajh nahi aayi. Baraye meherbani dobara batayein.');
+        return;
+      }
+
+      const catalogue = await listProducts('');
+      if (isStale()) return;
+
+      await continueTurn(startTurn(parseResult.items, catalogue));
+    } catch (err) {
+      if (isStale()) return;
+
+      const errMsg = err instanceof Error ? err.message : 'NLU backend tak rasai nahi ho saki.';
+      setMessage(`Masla: ${errMsg}. Likh kar bill banayein.`);
+      await speak('NLU backend se rabta nahi ho saka. Likh kar bill banayein.', undefined, false);
+    } finally {
+      // a newer run may already be going: only the run that is still current resets the flags
+      if (epoch === epochRef.current) {
+        isProcessingRef.current = false;
+        if (mountedRef.current) setIsProcessingNlu(false);
+      }
+    }
+  };
+
+  // The session sends its sentence to the newest processFinalTranscript
+  const latestProcess = useRef(processFinalTranscript);
+  useEffect(() => {
+    latestProcess.current = processFinalTranscript;
+  });
+
+  useEffect(() => {
+    session.setCallbacks({
+      onTranscript: (text, raw) => {
+        setTranscript(text);
+        setHeardRaw(raw);
+      },
+      onMessage: setMessage,
+      onSentence: (sentence) => {
+        void latestProcess.current(sentence);
+      },
+    });
+  }, [session]);
+
+  // "recognizing" stays on while the session is open, also in the short moment the phone listens again
   useSpeechRecognitionEvent('start', () => {
-    setIsRecognizing(true);
-    setMessage('');
+    session.onStart();
+    setIsRecognizing(session.isOpen);
   });
 
   useSpeechRecognitionEvent('end', () => {
-    setIsRecognizing(false);
+    session.onEnd();
+    setIsRecognizing(session.isOpen);
     setIsSpeaking(false);
     setAudioLevel(0);
-
-    const pendingText = pendingReplyRef.current;
-    if (pendingText) {
-      pendingReplyRef.current = null;
-      void processFinalTranscript(pendingText);
-    }
   });
 
   useSpeechRecognitionEvent('speechstart', () => {
     setIsSpeaking(true);
+    session.onSpeechStart();
   });
 
   useSpeechRecognitionEvent('speechend', () => {
     setIsSpeaking(false);
     setAudioLevel(0);
+    session.onSpeechEnd();
   });
 
   useSpeechRecognitionEvent('volumechange', (event) => {
@@ -462,116 +467,82 @@ export default function VoiceScreen() {
   });
 
   useSpeechRecognitionEvent('result', (event) => {
-    const text = event.results[0]?.transcript?.trim();
-
-    if (text) {
-      setTranscript(text);
-
-      // Only process when transcript is marked FINAL
-      if (event.isFinal && !pendingReplyRef.current) {
-        pendingReplyRef.current = text;
-        ExpoSpeechRecognitionModule.stop();
-      }
-    }
+    session.onResult(event.results[0]?.transcript ?? '', event.isFinal);
   });
 
   useSpeechRecognitionEvent('error', (event) => {
-    setIsRecognizing(false);
+    session.onError(event.error);
+    setIsRecognizing(session.isOpen);
     setIsSpeaking(false);
     setAudioLevel(0);
-
-    if (event.error === 'not-allowed') {
-      setMessage('Microphone permission allow karein.');
-    } else if (event.error === 'language-not-supported') {
-      setMessage('Urdu language is device par supported nahi hai.');
-    } else if (event.error === 'no-speech') {
-      setMessage('Awaaz receive nahi hui. Dobara bol kar dekhein.');
-    } else {
-      setMessage(`Voice recognition error: ${event.error}`);
-    }
   });
 
   const handleMicrophonePress = async () => {
     if (isStarting || isAssistantSpeaking || isProcessingNlu) return;
 
-    if (isRecognizing) {
-      ExpoSpeechRecognitionModule.stop();
+    // tapping the mic while it listens = "that is the whole bill"
+    if (isRecognizing || session.isOpen) {
+      session.finish();
       return;
     }
 
     setIsStarting(true);
     setMessage('');
     setTranscript('');
+    setHeardRaw('');
     setAudioLevel(0);
-    pendingReplyRef.current = null;
 
     try {
       const permission =
         await ExpoSpeechRecognitionModule.requestPermissionsAsync();
 
+      if (!mountedRef.current) return;
+
       if (!permission.granted) {
-        setMessage(
-          'Microphone permission zaroori hai. Phone settings mein allow karein.',
-        );
+        setMessage(describeRecognitionError('not-allowed', 'ur-PK').message ?? '');
         return;
       }
 
-      const available =
-        ExpoSpeechRecognitionModule.isRecognitionAvailable();
-
-      if (!available) {
-        setMessage(
-          'Device par speech recognition service available nahi hai.',
-        );
+      if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+        setMessage(describeRecognitionError('service-not-allowed', 'ur-PK').message ?? '');
         return;
       }
 
-      ExpoSpeechRecognitionModule.start({
-        lang: 'ur-PK',
-        interimResults: true,
-        continuous: true,
-        maxAlternatives: 1,
-        volumeChangeEventOptions: {
-          enabled: true,
-          intervalMillis: 100,
-        },
-      });
+      // The language comes from Settings (B12): Roman Urdu -> ur-PK, Punjabi -> pa-PK when the phone has it
+      const shop = await getActiveShop().catch(() => null);
+      const wantsPunjabi = /punjabi|panjabi/i.test(shop?.language ?? '');
+      const supported = wantsPunjabi
+        ? await ExpoSpeechRecognitionModule.getSupportedLocales({})
+            .then((result) => result.locales)
+            .catch(() => [] as string[])
+        : [];
+      const choice = pickRecognitionLanguage(shop?.language, supported);
+
+      if (!mountedRef.current) return;
+
+      if (shop?.language) setLanguageLabel(shop.language);
+      if (choice.fellBack) {
+        setMessage('Is phone par Punjabi awaaz pehchanne ki language nahi hai. Urdu use ho rahi hai.');
+      }
+
+      // while a question is open the answer is one short sentence: no need to wait for "bas"
+      session.begin(choice.lang, turnRef.current !== null);
     } catch {
-      setMessage(
-        'Voice recognition start nahi ho saki. Dobara koshish karein.',
-      );
+      setMessage('Voice recognition start nahi ho saki. Dobara koshish karein.');
     } finally {
       setIsStarting(false);
     }
   };
 
+  // Back button / hardware back also run stopEverything (see the effect above) when this screen closes.
   const handleClose = () => {
-    pendingReplyRef.current = null;
-    isProcessingRef.current = false;
-    pendingClarificationCandidatesRef.current = null;
-    pendingClarificationItemRef.current = null;
-    // Cancellation safety: ensure no pending items are staged
-    void clearPendingCartItems();
-    Speech.stop();
-
-    if (isRecognizing) {
-      ExpoSpeechRecognitionModule.abort();
-    }
-
+    stopEverything();
     router.back();
   };
 
   const handleKeyboard = () => {
-    pendingReplyRef.current = null;
-    isProcessingRef.current = false;
-    pendingClarificationCandidatesRef.current = null;
-    pendingClarificationItemRef.current = null;
-    Speech.stop();
-
-    if (isRecognizing) {
-      ExpoSpeechRecognitionModule.stop();
-    }
-
+    // typing instead: items that were already added by voice stay for the Bill screen
+    stopEverything(true);
     router.navigate('/bill');
   };
 
@@ -589,7 +560,8 @@ export default function VoiceScreen() {
               ? 'Awaaz samajh aa gayi'
               : 'Bolne ke liye button dabayein';
 
-  const detailText = message || (
+  // while it listens, the words matter more than an old message
+  const detailText = (isRecognizing && transcript) || message || (
     transcript ||
     (isRecognizing
       ? 'Aap bolna shuru karein. Main sun rahi hoon.'
@@ -614,7 +586,7 @@ export default function VoiceScreen() {
           </Pressable>
 
           <Text style={styles.title}>Rozzy AI</Text>
-          <Badge label="Roman Urdu" />
+          <Badge label={languageLabel} />
         </View>
 
         <Text style={styles.hint}>
@@ -642,17 +614,20 @@ export default function VoiceScreen() {
             <Text style={styles.transcriptText}>
               {detailText}
             </Text>
+            {heardRaw ? (
+              <Text style={styles.heardRaw}>Phone ne suna: {heardRaw}</Text>
+            ) : null}
           </View>
 
           <VoiceTestingPanel
             selectedVoiceId={selectedVoiceId}
             onSelectVoice={(voice) => {
-              femaleVoiceRef.current = voice;
+              voiceRef.current = voice;
               setSelectedVoiceId(voice.identifier);
               setMessage(`Rozzy ki voice select ho gayi: ${voice.name}`);
 
               void AsyncStorage.setItem(
-                'rozzy:selected-female-voice',
+                SELECTED_VOICE_KEY,
                 voice.identifier,
               ).catch(() => {
                 setMessage('Voice selection save nahi ho saki.');
@@ -696,7 +671,7 @@ export default function VoiceScreen() {
           <Pressable
             onPress={() =>
               setMessage(
-                'Center microphone button dabayein aur bolna shuru karein. Maslan: "Do kilo cheeni aur aik litre doodh".',
+                'Center microphone button dabayein aur bolna shuru karein. Maslan: "Do kilo cheeni aur aik litre doodh". Bill poora ho jaye to "bas" bolein ya 3 second chup rahein.',
               )
             }
             accessibilityLabel="Madad"
@@ -792,6 +767,12 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.input,
     fontWeight: fontWeights.medium,
     lineHeight: 25,
+  },
+  heardRaw: {
+    color: '#AFA6E8',
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 18,
   },
   controls: {
     alignItems: 'center',

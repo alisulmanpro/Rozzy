@@ -34,7 +34,7 @@ the catalogue `id` (`lal_mirch`), and `surface` is the words the shopkeeper actu
 1. Test data is synthetic. Real accuracy is lower. Make a hand-written `nlu/data/Test_human.csv` (100-200 sentences) and never train on it.
 2. Items with no separator ("ata chawal cheeni") are read as one item (flagged `needs_review`).
 3. Two numbers next to each other ("kele 6 65 rupey") can swap qty and price.
-4. Only the 55 products in `catalogue/products.json`. A word the model has never seen usually comes out as `unknown`, or as a weak guess (e.g. `tarbooz` -> tamatar, confidence 0.83). Both are flagged `needs_review`, because every product guess below confidence 0.9 is flagged (`MIN_CONFIDENCE` in `vocab.py`; the app checks the same number).
+4. Only the 55 products in `catalogue/products.json`. A word the model has never seen usually comes out as `unknown`, or as a weak guess (e.g. `tarbooz` -> tamatar, confidence 0.83). Both are flagged `needs_review`, because every product guess below confidence 0.9 is flagged (`MIN_CONFIDENCE` in `vocab.py`; the app checks the same number). A name spelled exactly like a spelling in `catalogue/products.json` is certain (confidence 1.0) and skips the classifier: before this, "ata" scored 0.87 because it is part of "makki ka ata", and the most common word in a shop was always asked about.
 5. Punjabi spellings are a starter list written by Claude, partly from an Indian-published book. **A native Pakistani Punjabi speaker must review them.**
 6. `mann` = 40 kg and `seer` = 1 kg are assumptions; they differ by region. Change `FACTOR` in `vocab.py`.
 7. "adha kilo dudh" comes out in kg, not litres.
