@@ -25,9 +25,29 @@ def test_dozen_rate(model):
 
 def test_punjabi_fraction_rate(model):
     it = predict(model, "sawa kilo chai patti 600 rupaye kilo de hisab naal")["items"][0]
-    assert it["product"] == "chai" and it["qty"] == 1.25 and it["line_total"] == 750.0
+    assert it["product"] == "chai_patti" and it["qty"] == 1.25 and it["line_total"] == 750.0
 
 
-def test_unknown_product_is_flagged(model):
-    r = predict(model, "50 rupee ki ilachi")
-    assert r["needs_review"] is True and r["items"][0]["product"] == "unknown"
+def test_unknown_product_is_flagged_and_keeps_what_was_said(model):
+    r = predict(model, "do kilo gajar")
+    assert r["needs_review"] is True
+    it = r["items"][0]
+    assert it["product"] == "unknown" and it["surface"] == "gajar" and it["needs_review"] is True
+
+
+def test_surface_is_what_the_shopkeeper_said(model):
+    it = predict(model, "sawa kilo chai patti 600 rupaye kilo de hisab naal")["items"][0]
+    assert it["surface"] == "chai patti"
+
+
+def test_low_confidence_guess_is_flagged(model):
+    # "chapati" is not a product; the model's nearest guess is weak, so the app must ask
+    it = predict(model, "ek kilo chapati 30 rupay")["items"][0]
+    assert it["confidence"] < 0.9 and it["needs_review"] is True
+
+
+def test_catalogue_products_are_known_now(model):
+    for sentence, product in [("50 rupee ki ilachi", "ilachi"), ("do kilo lal mirch", "lal_mirch"),
+                              ("do kilo hari mirch", "hari_mirch")]:
+        it = predict(model, sentence)["items"][0]
+        assert it["product"] == product and it["needs_review"] is False

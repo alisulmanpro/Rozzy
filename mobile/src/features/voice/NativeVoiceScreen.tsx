@@ -14,11 +14,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Badge from '@/shared/components/Badge';
 import EnergyCore from './components/EnergyCore';
 import VoiceTestingPanel from './components/VoiceTestingPanel';
+import CustomItemSheet from './components/CustomItemSheet';
 import { parseSentence } from '@/api';
-import { listProducts, type ProductRecord } from '@/core/database/repositories/productRepository';
-import { matchParsedItemToProduct, normalizeName } from '@/shared/utils/productMatcher';
+import { createProduct, listProducts, type ProductRecord } from '@/core/database/repositories/productRepository';
+import { matchParsedItemToProduct } from '@/shared/utils/productMatcher';
 import { setPendingCartItems, clearPendingCartItems, type PendingCartItem } from '@/shared/utils/pendingCartBridge';
-import { buildPendingItem, describePendingItem } from '@/shared/utils/voiceCart';
+import { buildPendingItem, describePendingItem, interpretClarificationReply } from '@/shared/utils/voiceCart';
+import {
+  customItemToProductInput,
+  draftFromSpoken,
+  type CustomItemDraft,
+} from '@/shared/utils/customItem';
 import type { ParsedItem } from '@/types';
 import {
   colors,
@@ -41,6 +47,16 @@ export default function VoiceScreen() {
   const [transcript, setTranscript] = useState('');
   const [message, setMessage] = useState('');
   const [selectedVoiceId, setSelectedVoiceId] = useState<string | null>(null);
+
+  // "Custom item banao" form: what was said that is not in the shop, plus the items that did match
+  const [customItem, setCustomItem] = useState<{
+    item: ParsedItem;
+    spokenName: string | null;
+    staged: PendingCartItem[];
+    draft: CustomItemDraft;
+  } | null>(null);
+  const [customError, setCustomError] = useState<string | null>(null);
+  const [customBusy, setCustomBusy] = useState(false);
 
   const pendingReplyRef = useRef<string | null>(null);
   const isProcessingRef = useRef<boolean>(false);
@@ -144,25 +160,71 @@ export default function VoiceScreen() {
     }
   };
 
-  /**
-   * Resolves a clarification reply against a list of candidate products.
-   * Uses word-overlap between the merchant's reply and each candidate's name/aliases.
-   * Returns the unique matched product, or null if 0 or 2+ candidates match.
-   */
-  const resolveClarificationReply = (
-    reply: string,
-    candidates: ProductRecord[],
-  ): ProductRecord | null => {
-    const normReply = normalizeName(reply);
-    const matches = candidates.filter((c) => {
-      const nameWords = normalizeName(c.name).split(' ');
-      if (nameWords.some((w) => w.length > 2 && normReply.includes(w))) return true;
-      return c.aliases.some((a) => {
-        const aWords = normalizeName(a).split(' ');
-        return aWords.some((w) => w.length > 2 && normReply.includes(w));
-      });
-    });
-    return matches.length === 1 ? matches[0] : null;
+  /** Shows the "Custom item banao" form for something that is not in the shop. */
+  const openCustomItem = async (
+    spoken: ParsedItem,
+    staged: PendingCartItem[],
+    intro: string,
+    spokenName: string | null = spoken.surface?.trim() || null,
+  ) => {
+    setCustomError(null);
+    setCustomItem({ item: spoken, spokenName, staged, draft: draftFromSpoken(spoken, spokenName) });
+    setMessage(intro);
+    await speakFemaleTTS(intro);
+  };
+
+  /** Puts the items into the bill screen's cart and goes there. */
+  const finishWithItems = async (items: PendingCartItem[], text: string) => {
+    if (items.length > 0) {
+      await setPendingCartItems(items);
+    }
+    setMessage(text);
+    await speakFemaleTTS(text, items.length > 0 ? () => router.navigate('/bill') : undefined);
+  };
+
+  const submitCustomItem = async (draft: CustomItemDraft) => {
+    if (!customItem || customBusy) return;
+
+    const result = customItemToProductInput(draft, customItem.spokenName);
+    if (!result.ok) {
+      setCustomError(result.error);
+      return;
+    }
+
+    setCustomBusy(true);
+    setCustomError(null);
+
+    try {
+      const product = await createProduct(result.input);
+      // the quantity, unit and price that were said are used for the new product too
+      const pending = buildPendingItem(product, customItem.item);
+      const items = pending ? [...customItem.staged, pending] : customItem.staged;
+      setCustomItem(null);
+
+      await finishWithItems(
+        items,
+        pending
+          ? `${describePendingItem(pending)} bill mein shaamil kar diya.`
+          : `${product.name} ban gaya. Bill screen par quantity daal kar add karein.`,
+      );
+    } catch (err) {
+      setCustomError(err instanceof Error ? err.message : 'Item nahi ban saka. Dobara koshish karein.');
+    } finally {
+      setCustomBusy(false);
+    }
+  };
+
+  const cancelCustomItem = async () => {
+    const staged = customItem?.staged ?? [];
+    setCustomItem(null);
+    setCustomError(null);
+
+    await finishWithItems(
+      staged,
+      staged.length > 0
+        ? 'Baqi items bill mein shaamil kar diye hain. Bill screen par check karein.'
+        : 'Theek hai, item chhor diya.',
+    );
   };
 
   /**
@@ -189,10 +251,11 @@ export default function VoiceScreen() {
     // reply against the stored candidate list WITHOUT calling the NLU backend.
     if (pendingClarificationCandidatesRef.current) {
       const candidates = pendingClarificationCandidatesRef.current;
-      const resolvedProduct = resolveClarificationReply(trimmed, candidates);
+      const answer = interpretClarificationReply(trimmed, candidates);
 
-      if (resolvedProduct) {
+      if (answer.kind === 'product') {
         // Merchant's reply identified a unique product → stage it
+        const resolvedProduct = answer.product;
         pendingClarificationCandidatesRef.current = null;
         const pendingItem = buildPendingItem(
           resolvedProduct,
@@ -218,10 +281,19 @@ export default function VoiceScreen() {
         await speakFemaleTTS(confirmMsg, () => {
           router.navigate('/bill');
         });
+      } else if (answer.kind === 'no' && pendingClarificationItemRef.current) {
+        // "Nahi": none of the suggested products is meant -> make a custom item instead
+        const spoken = pendingClarificationItemRef.current;
+        pendingClarificationCandidatesRef.current = null;
+        pendingClarificationItemRef.current = null;
+        openCustomItem(spoken, [], 'Theek hai, naya item bana lete hain.');
       } else {
         // Could not resolve uniquely → ask again
         const candidateNames = candidates.map((c) => c.name).join(' ya ');
-        const retryMsg = `Samajh nahi aayi. Baraye meherbani batayein: ${candidateNames}?`;
+        const retryMsg =
+          candidates.length === 1
+            ? `Samajh nahi aayi. ${candidateNames}? Haan ya nahi bolein.`
+            : `Samajh nahi aayi. Baraye meherbani batayein: ${candidateNames}?`;
         setMessage(retryMsg);
         await speakFemaleTTS(retryMsg);
         // Keep pendingClarificationCandidatesRef set so the next reply is also resolved here
@@ -252,9 +324,11 @@ export default function VoiceScreen() {
 
       const matchedPendingItems: PendingCartItem[] = [];
       const clarifications: string[] = [];
-      // Track the first ambiguous result so we can store its candidates for the next turn
-      let firstAmbiguousResult: ReturnType<typeof matchParsedItemToProduct> | null = null;
-      let firstAmbiguousItem: ParsedItem | null = null;
+      // Things that are not in the shop at all: offered as a custom item
+      const notFound: { item: ParsedItem; spokenName: string | null; message: string }[] = [];
+      // Track the first question we must ask, so its candidates are kept for the next turn
+      let firstAsked: ReturnType<typeof matchParsedItemToProduct> | null = null;
+      let firstAskedItem: ParsedItem | null = null;
 
       for (const item of parseResult.items) {
         const matchRes = matchParsedItemToProduct(item, catalogue);
@@ -268,29 +342,55 @@ export default function VoiceScreen() {
               pricing: matchRes.pricing,
             });
           }
+        } else if (matchRes.status === 'not_found') {
+          notFound.push({
+            item,
+            spokenName: matchRes.spokenName,
+            message: matchRes.clarificationMessage ?? '',
+          });
         } else if (matchRes.clarificationMessage) {
           clarifications.push(matchRes.clarificationMessage);
-          if (matchRes.status === 'ambiguous' && !firstAmbiguousResult) {
-            firstAmbiguousResult = matchRes;
-            firstAmbiguousItem = item;
+          if (
+            (matchRes.status === 'ambiguous' || matchRes.status === 'needs_review') &&
+            !firstAsked
+          ) {
+            firstAsked = matchRes;
+            firstAskedItem = item;
           }
         }
       }
 
-      // 3. Handle clarifications vs successful cart addition
+      // 3a. Something must be confirmed or chosen first (ambiguous, not sure, bad unit or rate)
       if (clarifications.length > 0) {
-        const clarificationText = clarifications.join(' Aur ');
+        const clarificationText = [...clarifications, ...notFound.map((n) => n.message)]
+          .filter(Boolean)
+          .join(' Aur ');
         setMessage(clarificationText);
-        // If the first issue was ambiguous, store candidates so the next turn resolves it
-        if (firstAmbiguousResult && firstAmbiguousResult.candidateProducts.length > 1) {
-          pendingClarificationCandidatesRef.current = firstAmbiguousResult.candidateProducts;
+        // Keep the question's candidates so the next turn resolves it
+        if (firstAsked && firstAsked.candidateProducts.length >= 1) {
+          pendingClarificationCandidatesRef.current = firstAsked.candidateProducts;
           // Keep what was said (quantity, unit, price) for the product the shopkeeper picks next.
-          pendingClarificationItemRef.current = firstAmbiguousItem;
+          pendingClarificationItemRef.current = firstAskedItem;
           // Reset dedup so the follow-up reply is not blocked
           lastProcessedTranscriptRef.current = '';
         }
         // Ask clarification via female TTS, then wait for merchant's next turn
         await speakFemaleTTS(clarificationText);
+        setIsProcessingNlu(false);
+        isProcessingRef.current = false;
+        return;
+      }
+
+      // 3b. Not in the shop: offer a custom item (name + rate) instead of only "say it again"
+      if (notFound.length > 0) {
+        const first = notFound[0];
+        const rest = notFound.length > 1 ? ' Baqi cheezein baad mein dobara bolein.' : '';
+        await openCustomItem(
+          first.item,
+          matchedPendingItems,
+          `${first.spokenName ? `${first.spokenName} ` : 'Yeh cheez '}aap ke products mein nahi mili. Naam aur rate likh kar naya item bana lein.${rest}`,
+          first.spokenName,
+        );
         setIsProcessingNlu(false);
         isProcessingRef.current = false;
         return;
@@ -609,6 +709,16 @@ export default function VoiceScreen() {
           </Pressable>
         </View>
       </SafeAreaView>
+
+      <CustomItemSheet
+        visible={customItem !== null}
+        initial={customItem?.draft ?? null}
+        spokenName={customItem?.spokenName ?? null}
+        error={customError}
+        busy={customBusy}
+        onSubmit={(draft) => void submitCustomItem(draft)}
+        onCancel={() => void cancelCustomItem()}
+      />
     </LinearGradient>
   );
 }

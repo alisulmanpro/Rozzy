@@ -19,15 +19,22 @@ different word orders, filler words ("bhai", "likh do", "de deo") and repeated p
 
 ## Results (synthetic Test.csv, 5,000 sentences)
 
-Full sentence correct: **98.9%**. Items correct: **99.84%**. Urdu 98.90%, Punjabi 98.95%.
+Full sentence correct: **99.14%**. Items correct: **99.87%**. Urdu 99.07%, Punjabi 99.21%. Product field: 100%.
 These are measured on data from the same generator as training, so they are **not** real-world accuracy.
+
+## Products come from one file
+
+`catalogue/products.json` is the only product list. `nlu/src/rozzy_nlu/products.py` reads it, and the app copies it
+into `mobile/src/shared/data/catalogue.generated.ts` (`pnpm run catalogue:sync`). The `product` the model returns is
+the catalogue `id` (`lal_mirch`), and `surface` is the words the shopkeeper actually said (`lal mirch`).
+`nlu/tests/test_catalogue.py` checks that the model knows exactly the catalogue products and that every spelling gives the right one.
 
 ## Known limits (be honest with users)
 
 1. Test data is synthetic. Real accuracy is lower. Make a hand-written `nlu/data/Test_human.csv` (100-200 sentences) and never train on it.
 2. Items with no separator ("ata chawal cheeni") are read as one item (flagged `needs_review`).
 3. Two numbers next to each other ("kele 6 65 rupey") can swap qty and price.
-4. Only 39 products. A new product comes out as `unknown` (this is correct behaviour). Add products in `products.py`.
+4. Only the 55 products in `catalogue/products.json`. A word the model has never seen usually comes out as `unknown`, or as a weak guess (e.g. `tarbooz` -> tamatar, confidence 0.83). Both are flagged `needs_review`, because every product guess below confidence 0.9 is flagged (`MIN_CONFIDENCE` in `vocab.py`; the app checks the same number).
 5. Punjabi spellings are a starter list written by Claude, partly from an Indian-published book. **A native Pakistani Punjabi speaker must review them.**
 6. `mann` = 40 kg and `seer` = 1 kg are assumptions; they differ by region. Change `FACTOR` in `vocab.py`.
 7. "adha kilo dudh" comes out in kg, not litres.
@@ -35,7 +42,7 @@ These are measured on data from the same generator as training, so they are **no
 
 ## Adding things
 
-- **New product:** `products.py` (PRODUCTS + PA_EXTRA), unit rules in `data_gen.unit_choices()`, regenerate, retrain.
+- **New product:** add it to `catalogue/products.json` (the NLU and the app both read it, see `catalogue/README.md`), then regenerate the data and retrain. A new `category` also needs unit rules in `data_gen.UNIT_CHOICES`.
 - **New unit / number word:** `vocab.py` (`UNIT_LEX`, `FACTOR`, `FAMILY`, `SMALL/TENS/FRAC`), add examples in the generator, retrain.
 - **New sentence pattern:** add a mode in `data_gen.make_item()`, regenerate, retrain, check `Test.csv` AND a hand-written test.
 

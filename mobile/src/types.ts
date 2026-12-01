@@ -2,7 +2,8 @@
 export type Unit = "kg" | "g" | "L" | "dozen" | "piece" | "packet" | "pao" | "chhatank" | "seer" | "mann" | "ton";
 
 export interface ParsedItem {
-  product: string;                 // canonical name or "unknown"
+  product: string;                 // catalogue id ("lal_mirch", see catalogue/products.json) or "unknown"
+  surface?: string | null;         // the words the shopkeeper said for the product ("lal mirch", "chapati")
   qty: number | null;
   unit: Unit | null;
   price: number | null;            // number as spoken

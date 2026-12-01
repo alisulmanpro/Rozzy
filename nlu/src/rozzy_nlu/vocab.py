@@ -47,11 +47,14 @@ FACTOR = {"kg": 1, "g": 0.001, "pao": 0.25, "chhatank": 0.0625, "seer": 1, "mann
           "L": 1, "dozen": 12, "piece": 1, "packet": 1}
 FAMILY = {"kg": "bulk", "g": "bulk", "pao": "bulk", "chhatank": "bulk", "seer": "bulk", "mann": "bulk",
           "ton": "bulk", "L": "bulk", "dozen": "count", "piece": "count", "packet": "packet"}
-# when the shopkeeper says "2 ande" (no unit), these products count in:
-DEFAULT_UNIT = {"anday": "piece", "kela": "piece", "sabun": "piece", "biscuit": "packet", "rusk": "packet",
-                "noodles": "packet", "bread": "piece", "cold_drink": "piece", "machis": "packet",
-                "mombatti": "packet", "tarbooz": "piece"}
-LIQUIDS = {"doodh", "lassi", "tel"}
+# when the shopkeeper says "2 ande" (no unit), the product counts in this unit; products measured in litres.
+# Both come from catalogue/products.json.
+from .products import SPOKEN_UNIT as DEFAULT_UNIT, LIQUIDS
+
+# A product guess below this is flagged needs_review ("ask the shopkeeper"). The mobile app checks the same
+# number (MIN_CONFIDENCE in productMatcher.ts). On nlu/data/Test.csv 96% of the right guesses score above it,
+# while guesses for words the model has never seen ("tarbooz" -> tamatar 0.83) score below it.
+MIN_CONFIDENCE = 0.9
 
 TAG_CODES = {"Q": "QTY", "U": "UNIT", "B": "PROD_B", "I": "PROD_I", "P": "PRICE", "C": "CUR",
              "J": "CONJ", "R": "PER_UNIT", "M": "PER_MARK", "T": "TOTAL_MARK", "F": "FILL", "O": "O"}
@@ -77,7 +80,7 @@ def assemble(tokens, tags, product_fn):
             continue
         review = False
         product, conf = product_fn(" ".join(prod))
-        if product == "unknown":
+        if product == "unknown" or conf < MIN_CONFIDENCE:
             review = True
         qty = parse_number(pick("QTY")) if pick("QTY") else None
         price = parse_number(pick("PRICE")) if pick("PRICE") else None
@@ -100,7 +103,7 @@ def assemble(tokens, tags, product_fn):
                     review = review or price_per is None
                 elif unit is not None:
                     price_per = unit                  # "do kilo ata 40 rupay" -> 40 per kg
-        items.append({"product": product, "qty": qty, "unit": unit, "price": price,
+        items.append({"product": product, "surface": " ".join(prod), "qty": qty, "unit": unit, "price": price,
                       "price_type": price_type, "price_per": price_per,
                       "confidence": round(float(conf), 3), "needs_review": review})
     return items
