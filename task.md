@@ -108,12 +108,12 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 
 ## Progress
 
-**Complete: 2 / 20**
+**Complete: 3 / 20**
 
 **Phase A — Pehle bugs aur safety net**
 - [x] Task 1/20 — Safety net: real tests, CI, safai
 - [x] Task 2/20 — Paisa aur unit ka hisaab bilkul sahi
-- [ ] Task 3/20 — Product list ek jagah, galat match band
+- [x] Task 3/20 — Product list ek jagah, galat match band
 - [ ] Task 4/20 — Awaaz se text: voice input theek karo
 - [ ] Task 5/20 — NLU model asli bolne ke andaaz par
 - [ ] Task 6/20 — Database: safe, ek waqt me ek write
@@ -209,15 +209,17 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 - NLU jawab me sirf canonical naam deta hai, bola hua lafz nahi. Isliye shop ke apne products match nahi ho sakte.
 
 **Checklist:**
-- [ ] Ek source of truth `catalogue/products.json` (naam, Roman Urdu/Punjabi spellings, default unit, allowed units). NLU generator aur app seeder dono isi se bane
-- [ ] 39 vs 37 theek karo: missing products dono taraf (final list Ali se)
-- [ ] Fuzzy fallback band ya sirf poora-lafz + high confidence. "lal mirch" ≠ "hari mirch"
-- [ ] `needs_review` ya `confidence` kam → hamesha shopkeeper se poochho
-- [ ] Unknown product → "Custom item banao (naam + rate)" flow, sirf "dobara bolo" nahi
-- [ ] NLU response me bola hua text (`surface`) bhi aaye
-- [ ] Contract test: har catalogue product ke liye ek sentence → sahi product
+- [x] Ek source of truth `catalogue/products.json` (naam, Roman Urdu/Punjabi spellings, default unit, allowed units). NLU generator aur app seeder dono isi se bane
+- [x] 39 vs 37 theek karo: missing products dono taraf (final list Ali se)
+- [x] Fuzzy fallback band ya sirf poora-lafz + high confidence. "lal mirch" ≠ "hari mirch"
+- [x] `needs_review` ya `confidence` kam → hamesha shopkeeper se poochho
+- [x] Unknown product → "Custom item banao (naam + rate)" flow, sirf "dobara bolo" nahi
+- [x] NLU response me bola hua text (`surface`) bhi aaye
+- [x] Contract test: har catalogue product ke liye ek sentence → sahi product
 
 **Done jab:** B1, B2, B3 ke tests likhe hon aur pass hon. Mismatch list khali.
+
+**Status:** PR #6 (CI green: pytest 74, typecheck, lint, 373 Jest tests). Final list Ali ne tay ki: dono mila kar 55 products (`catalogue/products.json`). "allowed units" alag field nahi (product apni unit ki family me bikta hai). Naye 18 products ki price demo hai. Custom item form aur haan/nahi jawab asli phone par check karna baaki hai (sandbox me native build nahi). Confidence threshold 0.9 synthetic data se, Task 5 me dobara dekhna.
 
 ---
 
