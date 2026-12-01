@@ -56,7 +56,8 @@ Rule for the app: **if `needs_review` is true, ask the shopkeeper. Never add the
 |---|---|
 | Text NLU model (`nlu/`) | ✅ Working. 98.9% full-sentence match on the synthetic test set (see limits below) |
 | Backend API (`backend/`) | ✅ Minimal: `/health`, `/parse` |
-| Mobile app (`mobile/`) | 🚧 Skeleton only (parse screen). **This is where the developer starts.** |
+| Mobile app (`mobile/`) | 🚧 Working Expo app (billing, products, SQLite, voice screen), but still has known bugs. See `task.md` for the cleanup plan. |
+| Automated checks (CI) | ✅ GitHub Actions runs pytest + mobile typecheck, lint and Jest on every pull request |
 | Voice (Whisper) | ⏳ Not started |
 | Intents (undo, remove, total, confirm) | ⏳ Not started |
 | Cloud sync / Postgres | ⏳ Later |
@@ -84,14 +85,14 @@ ink `#14123A`, background `#F7F5FF`. Fonts: Poppins, Inter, Noto Nastaliq Urdu.
 rozzy/
 ├── nlu/        Python package + scripts: data generator, training, evaluation, the model file
 ├── backend/    FastAPI server that wraps the model
-├── mobile/     Expo app source (src/); see mobile/README.md to create the Expo project
+├── mobile/     The Expo app (src/, tests/); see mobile/README.md to run it
 ├── design/     Phase 1 screen designs (PNG previews + HTML), see design/README.md
 └── docs/       ARCHITECTURE.md, API.md, NLU.md, ROADMAP.md
 ```
 
 ## Quick start (about 5 minutes)
 
-**You need:** Python 3.11+, Node.js 20+ (LTS), Git. Android Studio emulator or the *Expo Go* app on a phone.
+**You need:** Python 3.11+, Node.js 22+ (the mobile tests use Node's built-in `node:sqlite`), Git. Android Studio emulator or the *Expo Go* app on a phone.
 
 ### 1. Clone
 
@@ -107,8 +108,7 @@ python -m venv .venv
 source .venv/bin/activate          # Windows (PowerShell): .venv\Scripts\Activate.ps1
 pip install -r backend/requirements.txt     # also installs nlu/ in editable mode
 
-pytest nlu                         # model + maths tests (10 tests)
-pytest backend                     # API tests (2 tests)
+pytest                             # all Python tests: nlu (10) + backend (2)
 
 cd backend
 uvicorn app.main:app --reload --port 8000
@@ -124,7 +124,14 @@ A trained model is already included at `nlu/models/rozzy_nlu_model.joblib`, so y
 
 ### 3. Mobile app
 
-Follow `mobile/README.md` (create the Expo project, copy `mobile/src`, run `npx expo start`).
+```bash
+cd mobile
+npm install
+npm test            # unit tests (Jest)
+npx expo start
+```
+
+See `mobile/README.md` for all commands.
 Set the backend address in `EXPO_PUBLIC_API_URL` (see `.env.example`). On a real phone use your PC's
 LAN IP, e.g. `http://192.168.1.5:8000`, and keep phone and PC on the same Wi-Fi.
 
@@ -141,16 +148,15 @@ The model file must be loaded with the **same scikit-learn version** it was trai
 ## Where to start (developer)
 
 1. Run the quick start above and confirm `/parse` works.
-2. Build the mobile **Bill screen**: text box first (voice later), list of parsed items, total, and a
-   "check this item" state for `needs_review`. Port the billing maths if you need it offline
-   (`nlu/src/rozzy_nlu/vocab.py`, function `add_calculations`).
-3. Save bills in SQLite. Read `docs/ROADMAP.md` for the order of work.
+2. Read `task.md`: it lists the known bugs and the 20 tasks to fix them, in order.
+3. Read `docs/ROADMAP.md` for the longer-term plan.
 
 ## Contributing
 
 See `docs/ARCHITECTURE.md` for the design and `docs/NLU.md` for the model. Please:
 - Create a branch (`feature/...`) and open a pull request; do not push to `main` directly.
-- Run `pytest nlu backend` before you push.
+- Run `pytest` (repo root) and, in `mobile/`, `npm run typecheck && npm run lint && npm test` before you push.
+  GitHub Actions runs the same checks on every pull request.
 - Never put customer names or phone numbers into datasets.
 
 ## License

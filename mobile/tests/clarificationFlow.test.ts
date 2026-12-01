@@ -1,19 +1,18 @@
-import { matchParsedItemToProduct, normalizeName } from '../src/shared/utils/productMatcher';
-import { setPendingCartItems, consumePendingCartItems, clearPendingCartItems, type PendingCartItem } from '../src/shared/utils/pendingCartBridge';
-import type { ProductRecord } from '../src/core/database/repositories/productRepository';
-import type { ParsedItem } from '../src/types';
+import { matchParsedItemToProduct, normalizeName } from '@/shared/utils/productMatcher';
+import {
+  setPendingCartItems,
+  consumePendingCartItems,
+  clearPendingCartItems,
+  type PendingCartItem,
+} from '@/shared/utils/pendingCartBridge';
+import type { ProductRecord } from '@/core/database/repositories/productRepository';
 
-function assert(condition: boolean, msg: string) {
-  if (!condition) throw new Error(`Assertion failed: ${msg}`);
-}
+import { makeParsedItem } from './helpers/fixtures';
 
-console.log('=== Clarification State Machine & Edge Cases Tests ===');
-
-// Resolver function identical to NativeVoiceScreen.tsx
-function resolveClarificationReply(
-  reply: string,
-  candidates: ProductRecord[],
-): ProductRecord | null {
+// NOTE: This is a copy of resolveClarificationReply from
+// src/features/voice/NativeVoiceScreen.tsx (it lives inside the component, so it
+// cannot be imported). If the original changes, change this copy too.
+function resolveClarificationReply(reply: string, candidates: ProductRecord[]): ProductRecord | null {
   const normReply = normalizeName(reply);
   const matches = candidates.filter((c) => {
     const nameWords = normalizeName(c.name).split(' ');
@@ -71,90 +70,84 @@ const mockCatalogue: ProductRecord[] = [
   },
 ];
 
-async function runClarificationTests() {
-  // Scenario 1: Merchant says "Do kilo chawal laga do"
-  // Ambiguity detected between Basmati Chawal and Sella Chawal
-  const parsed1: ParsedItem = {
-    product: 'chawal',
-    qty: 2,
-    unit: 'kg',
-    price: null,
-    price_type: null,
-    price_per: null,
-    qty_base: null,
-    unit_price: null,
-    line_total: null,
-    confidence: 0.95,
-    needs_review: false,
-  };
+// Merchant says "Do kilo chawal laga do".
+const parsed = makeParsedItem({ product: 'chawal', qty: 2, unit: 'kg', confidence: 0.95, needs_review: false });
 
-  const matchRes = matchParsedItemToProduct(parsed1, mockCatalogue);
-  assert(matchRes.status === 'ambiguous', 'Chawal must be detected as ambiguous');
-  assert(matchRes.candidateProducts.length === 2, 'Must have 2 candidates: Basmati & Sella');
-  assert(matchRes.product === null, 'Must never silently select an ambiguous product');
-  console.log('✓ Scenario 1 - Turn 1: Ambiguity detected & candidates gathered');
+describe('clarification state machine', () => {
+  beforeEach(async () => {
+    await clearPendingCartItems();
+  });
 
-  // Scenario 1 - Turn 2: Merchant replies "Basmati wala"
-  const candidates = matchRes.candidateProducts;
-  const reply1 = 'Basmati wala';
-  const resolved1 = resolveClarificationReply(reply1, candidates);
-  assert(resolved1 !== null, 'Reply "Basmati wala" must resolve');
-  assert(resolved1?.id === 'p_basmati', 'Must resolve specifically to Basmati Chawal');
-  assert(resolved1?.name === 'Basmati Chawal', 'Resolved name is Basmati Chawal');
+  it('turn 1: detects the ambiguity between Basmati and Sella and gathers candidates', () => {
+    const matchRes = matchParsedItemToProduct(parsed, mockCatalogue);
+    expect(matchRes.status).toBe('ambiguous');
+    expect(matchRes.candidateProducts).toHaveLength(2);
+    expect(matchRes.product).toBeNull();
+  });
 
-  // Verify that original requested quantity (2 kg) is preserved when staging to cart
-  const originalQty = parsed1.qty ?? 1;
-  const stagedItem: PendingCartItem = {
-    product: resolved1!,
-    quantity: originalQty,
-    unitPrice: resolved1!.price,
-  };
-  await setPendingCartItems([stagedItem]);
+  it('turn 2: "Basmati wala" resolves to Basmati Chawal and keeps the 2 kg quantity', async () => {
+    const candidates = matchParsedItemToProduct(parsed, mockCatalogue).candidateProducts;
+    const resolved = resolveClarificationReply('Basmati wala', candidates);
+    expect(resolved).not.toBeNull();
+    expect(resolved?.id).toBe('p_basmati');
+    expect(resolved?.name).toBe('Basmati Chawal');
 
-  const cartItems = await consumePendingCartItems();
-  assert(cartItems.length === 1, 'Exactly one item added to cart');
-  assert(cartItems[0].product.name === 'Basmati Chawal', 'Cart item is Basmati Chawal');
-  assert(cartItems[0].quantity === 2, 'Quantity preserved as 2 kg');
-  assert(cartItems[0].unitPrice === 380, 'Unit price matches product price');
-  console.log('✓ Scenario 1 - Turn 2: "Basmati wala" resolves to Basmati Chawal with 2 kg preserved');
+    // The originally requested quantity (2 kg) must survive staging to the cart.
+    const stagedItem: PendingCartItem = {
+      product: resolved!,
+      quantity: parsed.qty ?? 1,
+      unitPrice: resolved!.price,
+    };
+    await setPendingCartItems([stagedItem]);
 
-  // Scenario 2: Sella resolution ("Sella chawal de do")
-  const replySella = 'sella wala';
-  const resolvedSella = resolveClarificationReply(replySella, candidates);
-  assert(resolvedSella?.id === 'p_sella', 'Reply "sella wala" resolves to Sella Chawal');
-  console.log('✓ Scenario 2: Alternative candidate "sella wala" resolves correctly');
+    const cartItems = await consumePendingCartItems();
+    expect(cartItems).toHaveLength(1);
+    expect(cartItems[0].product.name).toBe('Basmati Chawal');
+    expect(cartItems[0].quantity).toBe(2);
+    expect(cartItems[0].unitPrice).toBe(380);
+  });
 
-  // Scenario 3: Unclear / invalid clarification reply
-  const replyUnclear = 'kuch bhi nahi pata';
-  const resolvedUnclear = resolveClarificationReply(replyUnclear, candidates);
-  assert(resolvedUnclear === null, 'Unclear reply must NOT resolve any product');
-  console.log('✓ Scenario 3: Unclear reply returns null (prompts clarification again)');
+  it('resolves the other candidate too ("sella wala" -> Sella Chawal)', () => {
+    const candidates = matchParsedItemToProduct(parsed, mockCatalogue).candidateProducts;
+    const resolvedSella = resolveClarificationReply('sella wala', candidates);
+    expect(resolvedSella?.id).toBe('p_sella');
+  });
 
-  // Scenario 4: User cancellation during clarification
-  // Simulates user hitting close button: candidates cleared and pending cart cleared
-  let pendingClarificationCandidates: ProductRecord[] | null = [...candidates];
-  await setPendingCartItems([stagedItem]);
-  // Merchant cancels:
-  pendingClarificationCandidates = null;
-  await clearPendingCartItems();
-  const consumedAfterCancel = await consumePendingCartItems();
-  assert(pendingClarificationCandidates === null, 'Clarification state cleared on cancel');
-  assert(consumedAfterCancel.length === 0, 'Pending cart empty after cancel');
-  console.log('✓ Scenario 4: Merchant cancellation cleans up clarification & staged items safely');
+  it('does not resolve an unclear reply (the shopkeeper is asked again)', () => {
+    const candidates = matchParsedItemToProduct(parsed, mockCatalogue).candidateProducts;
+    const resolvedUnclear = resolveClarificationReply('kuch bhi nahi pata', candidates);
+    expect(resolvedUnclear).toBeNull();
+  });
 
-  // Scenario 5: Duplicate speech event handling
-  // If identical transcript arrives twice, single-use cart consumption guarantees no duplicate items
-  await setPendingCartItems([stagedItem]);
-  const firstConsume = await consumePendingCartItems();
-  const secondConsume = await consumePendingCartItems();
-  assert(firstConsume.length === 1, 'First consume has 1 item');
-  assert(secondConsume.length === 0, 'Second consume is empty (no duplication)');
-  console.log('✓ Scenario 5: Duplicate speech events cannot duplicate staged items');
+  it('cleans up the clarification and staged items when the merchant cancels', async () => {
+    const candidates = matchParsedItemToProduct(parsed, mockCatalogue).candidateProducts;
+    const stagedItem: PendingCartItem = {
+      product: mockCatalogue[0],
+      quantity: 2,
+      unitPrice: mockCatalogue[0].price,
+    };
+    let pendingClarificationCandidates: ProductRecord[] | null = [...candidates];
+    await setPendingCartItems([stagedItem]);
 
-  console.log('\nAll Clarification State Machine Tests PASSED successfully!');
-}
+    // Merchant cancels:
+    pendingClarificationCandidates = null;
+    await clearPendingCartItems();
+    const consumedAfterCancel = await consumePendingCartItems();
 
-runClarificationTests().catch((err) => {
-  console.error(err);
-  process.exit(1);
+    expect(pendingClarificationCandidates).toBeNull();
+    expect(consumedAfterCancel).toHaveLength(0);
+  });
+
+  it('cannot duplicate staged items when the same speech event arrives twice', async () => {
+    const stagedItem: PendingCartItem = {
+      product: mockCatalogue[0],
+      quantity: 2,
+      unitPrice: mockCatalogue[0].price,
+    };
+    await setPendingCartItems([stagedItem]);
+    const firstConsume = await consumePendingCartItems();
+    const secondConsume = await consumePendingCartItems();
+    expect(firstConsume).toHaveLength(1);
+    expect(secondConsume).toHaveLength(0);
+  });
 });

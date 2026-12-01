@@ -1,12 +1,10 @@
-import { consumePendingCartItems, clearPendingCartItems, setPendingCartItems, type PendingCartItem } from '../src/shared/utils/pendingCartBridge';
+import {
+  consumePendingCartItems,
+  clearPendingCartItems,
+  setPendingCartItems,
+  type PendingCartItem,
+} from '@/shared/utils/pendingCartBridge';
 
-function assert(condition: boolean, msg: string) {
-  if (!condition) throw new Error(`Assertion failed: ${msg}`);
-}
-
-console.log('--- Running Pending Cart Bridge Tests ---');
-
-// Mock pending items
 const mockItems: PendingCartItem[] = [
   {
     product: {
@@ -28,31 +26,30 @@ const mockItems: PendingCartItem[] = [
   },
 ];
 
-async function runTests() {
-  // Test 1: Set and consume
-  await setPendingCartItems(mockItems);
-  const consumed = await consumePendingCartItems();
-  assert(consumed.length === 1, 'consumed length 1');
-  assert(consumed[0].product.name === 'Cheeni', 'consumed item is Cheeni');
-  assert(consumed[0].quantity === 2, 'consumed qty 2');
-  console.log('✓ Pending items set and consumed');
+describe('pendingCartBridge', () => {
+  beforeEach(async () => {
+    await clearPendingCartItems();
+  });
 
-  // Test 2: Consume again -> must be empty (single-use guarantee, preventing duplicate additions)
-  const consumedSecond = await consumePendingCartItems();
-  assert(consumedSecond.length === 0, 'second consume must be empty');
-  console.log('✓ Single-use guarantee verified (duplicate prevention)');
+  it('sets and consumes pending items', async () => {
+    await setPendingCartItems(mockItems);
+    const consumed = await consumePendingCartItems();
+    expect(consumed).toHaveLength(1);
+    expect(consumed[0].product.name).toBe('Cheeni');
+    expect(consumed[0].quantity).toBe(2);
+  });
 
-  // Test 3: Cancellation clears items without consuming
-  await setPendingCartItems(mockItems);
-  await clearPendingCartItems();
-  const consumedAfterCancel = await consumePendingCartItems();
-  assert(consumedAfterCancel.length === 0, 'consumed after cancel must be empty');
-  console.log('✓ Cancellation safety verified (no items added on cancel)');
+  it('is single-use: a second consume is empty (prevents duplicate additions)', async () => {
+    await setPendingCartItems(mockItems);
+    await consumePendingCartItems();
+    const consumedSecond = await consumePendingCartItems();
+    expect(consumedSecond).toHaveLength(0);
+  });
 
-  console.log('All pending cart bridge tests PASSED!');
-}
-
-runTests().catch((e) => {
-  console.error(e);
-  process.exit(1);
+  it('clears items on cancellation without consuming them', async () => {
+    await setPendingCartItems(mockItems);
+    await clearPendingCartItems();
+    const consumedAfterCancel = await consumePendingCartItems();
+    expect(consumedAfterCancel).toHaveLength(0);
+  });
 });
