@@ -4,6 +4,20 @@ from sklearn.linear_model import SGDClassifier, LogisticRegression
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.pipeline import make_pipeline
 from .vocab import *
+from .products import PRODUCTS, PA_EXTRA
+
+def _exact_spellings():
+    """spelling -> product id, only for spellings that belong to ONE product."""
+    seen = {}
+    for table in (PRODUCTS, PA_EXTRA):
+        for pid, spellings in table.items():
+            for sp in spellings:
+                seen.setdefault(sp.lower(), set()).add(pid)
+    return {sp: next(iter(ids)) for sp, ids in seen.items() if len(ids) == 1}
+
+# A name the shopkeeper says exactly as it is in catalogue/products.json is certain. Only words that are NOT in the
+# list go through the classifier below, which is where "tarbooz" -> "tamatar 0.83" needs the "ask" flag.
+EXACT_SPELLING = _exact_spellings()
 
 NUMW = set(SMALL) | set(TENS) | set(FRAC) | {"sau", "hazaar"}
 CURW = {"rupee", "rupe", "rupay", "rs", "rupaye", "rupey", "rupai"}
@@ -66,6 +80,7 @@ def predict(m, text):
     toks = tokenize(text)
     tags = list(m["tagger"].predict(m["vec"].transform([feats(toks, i) for i in range(len(toks))]))) if toks else []
     def pf(s):
+        if s in EXACT_SPELLING: return EXACT_SPELLING[s], 1.0
         pr = m["prod"].predict_proba([s])[0]; k = pr.argmax()
         return (str(m["prod"].classes_[k]), pr[k]) if pr[k] >= m["thr"] else ("unknown", pr[k])
     items = [add_calculations(i) for i in assemble(toks, tags, pf)]

@@ -51,3 +51,25 @@ def test_catalogue_products_are_known_now(model):
                               ("do kilo hari mirch", "hari_mirch")]:
         it = predict(model, sentence)["items"][0]
         assert it["product"] == product and it["needs_review"] is False
+
+
+def test_a_name_that_is_in_the_catalogue_is_never_asked_about(model):
+    # "ata" is a part of "makki ka ata", which used to pull its score down to 0.87 and ask "Kya aap ka matlab Ata hai?"
+    # for the most common word in a kiryana shop. Every spelling in catalogue/products.json is certain.
+    from rozzy_nlu.products import PRODUCTS
+
+    for sentence in ["do kilo ata", "ek kilo ata aur do kilo cheeni", "ata 40 rupay kilo"]:
+        for it in predict(model, sentence)["items"]:
+            assert it["needs_review"] is False and it["confidence"] >= 0.9, sentence
+
+    for product, spellings in PRODUCTS.items():
+        for spelling in spellings:
+            for sentence in (f"do kilo {spelling}", f"{spelling} do kilo 40 rupay"):
+                items = predict(model, sentence)["items"]
+                assert items and items[0]["product"] == product and items[0]["needs_review"] is False, sentence
+
+
+def test_a_word_that_is_not_in_the_catalogue_is_still_asked_about(model):
+    # the exact-name rule must not hide weak guesses
+    it = predict(model, "do kilo tarbooz")["items"][0]
+    assert it["needs_review"] is True and it["confidence"] < 0.9
