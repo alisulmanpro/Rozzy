@@ -108,13 +108,13 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 
 ## Progress
 
-**Complete: 3 / 20**
+**Complete: 4 / 20**
 
 **Phase A — Pehle bugs aur safety net**
 - [x] Task 1/20 — Safety net: real tests, CI, safai
 - [x] Task 2/20 — Paisa aur unit ka hisaab bilkul sahi
 - [x] Task 3/20 — Product list ek jagah, galat match band
-- [ ] Task 4/20 — Awaaz se text: voice input theek karo
+- [x] Task 4/20 — Awaaz se text: voice input theek karo
 - [ ] Task 5/20 — NLU model asli bolne ke andaaz par
 - [ ] Task 6/20 — Database: safe, ek waqt me ek write
 
@@ -246,7 +246,7 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 
 **Done jab:** 3 alag phones par "do kilo ata aur ek kilo cheeni" sahi bill banata hai.
 
-**Status:** code ready, PR #7 (CI green: pytest 76, typecheck, lint, 449 Jest tests). Phone test baaki (sandbox me native build nahi): `docs/voice-findings.md` ke 12 tests 3-5 phones par. Task tab tick hoga jab 3 phones par Done-jab sach ho. Raaste me ek NLU bug mila: "ata" par confidence 0.87 tha (makki ka ata ki wajah se), is liye "do kilo ata aur ek kilo cheeni" hamesha poochta tha. Catalogue ke exact naam ab pakke (confidence 1.0), alag commit me.
+**Status:** PR #7 merge ho gayi (CI green: pytest 76, typecheck, lint, 449 Jest tests). Ali ke kehne par tick kiya. Phone test abhi baaki hai (sandbox me native build nahi): `docs/voice-findings.md` ke 12 tests 3-5 phones par, aur D2 ka item upar khula hai. Done-jab (3 phones par sahi bill) phone test ke baad confirm hoga. Raaste me ek NLU bug mila: "ata" par confidence 0.87 tha (makki ka ata ki wajah se), is liye "do kilo ata aur ek kilo cheeni" hamesha poochta tha. Catalogue ke exact naam ab pakke (confidence 1.0), alag commit me.
 
 ---
 
