@@ -4,28 +4,29 @@ items cell: 'product | qty | unit | price | price_type | price_per ; ...'  ('-' 
 NOTE: Punjabi spellings are a STARTER list and need review by a native Pakistani Punjabi speaker.
 """
 import csv, random
-from .products import PRODUCTS, PA_EXTRA
+from .products import PRODUCTS, PA_EXTRA, CATEGORY, SPOKEN_UNIT, DOZEN_PRODUCTS
 
 # ---------- units ----------
 UNIT_W = {"kg": ["kilo", "kilo", "kilo", "kg"], "g": ["gram", "gm"], "L": ["litre", "liter", "ltr"],
           "dozen": ["dozen", "darjan", "dargen"], "piece": ["piece", "pcs", "adad"],
           "packet": ["packet", "pack", "pkt"], "pao": ["pao"], "chhatank": ["chhatank", "chhattank"],
           "seer": ["seer", "ser"], "mann": ["mann", "man"], "ton": ["ton"]}
-GRAIN = {"ata", "maida", "chawal", "cheeni", "gur", "daal_chana", "daal_masoor", "daal_mash", "chanay", "lobia", "khajoor", "badam"}
-SPICE = {"namak", "lal_mirch", "haldi", "dhania", "zeera", "adrak", "lehsan"}
-VEG = {"aloo", "pyaz", "tamatar", "seb"}
+# units (with weights) the shopkeeper may use, per catalogue category
+UNIT_CHOICES = {
+    "grain": [("kg", 70), ("pao", 12), ("seer", 6), ("mann", 5), ("g", 4), ("packet", 3)],
+    "spice": [("kg", 40), ("pao", 25), ("chhatank", 12), ("g", 15), ("packet", 8)],
+    "veg": [("kg", 75), ("pao", 10), ("seer", 10), ("mann", 2), ("g", 3)],
+    "liquid": [("L", 55), ("packet", 15), ("kg", 10), ("pao", 10), ("piece", 10)],
+    "bottle": [("piece", 70), ("L", 20), ("packet", 10)],
+    "dairy": [("kg", 50), ("pao", 20), ("packet", 25), ("g", 5)],
+    "dozen": [("dozen", 60), ("piece", 40)],
+    "mombatti": [("dozen", 40), ("packet", 60)],
+    "piece_goods": [("piece", 60), ("packet", 40)],
+    "packaged": [("packet", 70), ("piece", 30)],
+}
 def unit_choices(p):
-    if p in GRAIN: return [("kg", 70), ("pao", 12), ("seer", 6), ("mann", 5), ("g", 4), ("packet", 3)]
-    if p in SPICE: return [("kg", 40), ("pao", 25), ("chhatank", 12), ("g", 15), ("packet", 8)]
-    if p in VEG: return [("kg", 75), ("pao", 10), ("seer", 10), ("mann", 2), ("g", 3)]
-    if p in ("doodh", "tel", "cold_drink"): return [("L", 55), ("packet", 15), ("kg", 10), ("pao", 10), ("piece", 10)]
-    if p in ("dahi", "makhan", "ghee", "chai", "surf"): return [("kg", 50), ("pao", 20), ("packet", 25), ("g", 5)]
-    if p in ("anday", "kela"): return [("dozen", 60), ("piece", 40)]
-    if p == "mombatti": return [("dozen", 40), ("packet", 60)]
-    if p in ("sabun", "bread", "machis"): return [("piece", 60), ("packet", 40)]
-    return [("packet", 70), ("piece", 30)]          # biscuit, noodles
-DEFAULT_UNIT = {"anday": "piece", "kela": "piece", "sabun": "piece", "biscuit": "packet", "noodles": "packet",
-                "bread": "piece", "cold_drink": "piece", "machis": "packet", "mombatti": "packet"}
+    return UNIT_CHOICES[CATEGORY[p]]
+DEFAULT_UNIT = SPOKEN_UNIT
 def wchoice(rng, pairs):
     r = rng.random() * sum(w for _, w in pairs)
     for v, w in pairs:
@@ -79,7 +80,7 @@ def typo(w, rng, p=0.07):
     return w[:i] + w[i + 1:] if rng.random() < 0.5 else w[:i] + w[i] + w[i:]
 
 def prod_tokens(p, lang, rng):
-    forms = list(PRODUCTS[p][0])
+    forms = list(PRODUCTS[p])
     if lang == "pa" and p in PA_EXTRA and rng.random() < 0.7: forms = PA_EXTRA[p]
     w = rng.choice(forms)
     return [typo(t, rng) for t in w.split()]
@@ -95,7 +96,7 @@ def make_item(rng, lang, p):
     implicit = p in DEFAULT_UNIT and rng.random() < 0.35
     if implicit: u = DEFAULT_UNIT[p]
     q = qty_for(u, rng) if not implicit else rng.choice([1, 2, 3, 4, 5, 6, 8, 10, 12])
-    if implicit and u == "piece" and p in ("anday", "kela"): q = rng.choice([2, 3, 4, 6, 10, 12])
+    if implicit and u == "piece" and p in DOZEN_PRODUCTS: q = rng.choice([2, 3, 4, 6, 10, 12])
     def Q(): return [(t, "QTY") for t in qty_tokens(q, lang, rng)]
     def U(): return [] if implicit else [(t, "UNIT") for t in ut(u)]
     def PR(): return [(t, "PRICE") for t in price_tokens(price, lang, rng)]
@@ -118,12 +119,12 @@ def make_item(rng, lang, p):
         return pt + cur() + [(rng.choice(TOTAL[lang]), "TOTAL_MARK")] + P, lab(pr=pr, pt="total")
     if mode == "R":   # prod price cur rateunit (no qty)
         ru = u if u in ("kg", "L", "dozen", "pao") else "kg"
-        if p in ("anday", "kela"): ru = "dozen"
+        if p in DOZEN_PRODUCTS: ru = "dozen"
         return P + PR() + cur() + [(t, "PER_UNIT") for t in ut(ru)], lab(pr=price, pt="per_unit", pp=ru)
     # F: rate with hisab-se mark
     ru = u
-    if p in ("anday", "kela") and u == "piece": ru = "dozen"
-    if p in ("anday", "kela") and implicit: ru = "dozen"
+    if p in DOZEN_PRODUCTS and u == "piece": ru = "dozen"
+    if p in DOZEN_PRODUCTS and implicit: ru = "dozen"
     mk = [(t, "PER_MARK") for t in rng.choice(PERM[lang])]
     return Q() + U() + P + PR() + cur() + [(t, "PER_UNIT") for t in ut(ru)] + mk, lab(q=q, u=u, pr=price, pt="per_unit", pp=ru)
 

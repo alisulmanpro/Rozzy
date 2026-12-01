@@ -3,7 +3,7 @@ import { MoneyError, rupeesToPaisa } from '@/domain/money';
 import { areSameFamily, parseQuantityMilli } from '@/domain/quantity';
 import { areUnitsCompatible, reconcileNluUnit } from '@/shared/utils/units';
 import type { ProductRecord } from '@/core/database/repositories/productRepository';
-import type { ProductUnit } from '@/shared/data/products';
+import { catalogueIdToName, type ProductUnit } from '@/shared/data/products';
 import type { ParsedItem } from '@/types';
 
 export type MatchStatus =
@@ -11,7 +11,21 @@ export type MatchStatus =
   | 'ambiguous'
   | 'not_found'
   | 'incompatible_unit'
-  | 'invalid_price';
+  | 'invalid_price'
+  | 'needs_review';
+
+/**
+ * Items the NLU is less sure of than this are always confirmed with the shopkeeper.
+ * On the synthetic test set (nlu/data/Test.csv) 96% of the right answers score above 0.9,
+ * while wrong guesses for words the model does not know ("tarbooz" -> tamatar) score about 0.6-0.85.
+ * Revisit with the hand-written test set (Task 5).
+ */
+export const MIN_CONFIDENCE = 0.9;
+
+export interface MatchOptions {
+  /** The shopkeeper already confirmed this item, so do not ask again. */
+  reviewConfirmed?: boolean;
+}
 
 export interface ProductMatchResult {
   status: MatchStatus;
@@ -24,6 +38,8 @@ export interface ProductMatchResult {
   pricing: LinePricing | null;
   priceSource: 'spoken' | 'catalogue' | null;
   candidateProducts: ProductRecord[];
+  /** What the shopkeeper said for a product that is not in the shop ("chapati"). Set for 'not_found'. */
+  spokenName: string | null;
   clarificationMessage?: string;
   reason?: string;
 }
@@ -33,6 +49,7 @@ const EMPTY_MATCH = {
   unit: null,
   pricing: null,
   priceSource: null,
+  spokenName: null,
 } as const;
 
 /**
@@ -64,13 +81,48 @@ function isNameOrAliasMatch(product: ProductRecord, query: string): boolean {
   return false;
 }
 
+/** The active products whose name or alias is exactly this phrase (whole phrase, never part of it). */
+function findProductsByName(catalogue: ProductRecord[], phrase: string): ProductRecord[] {
+  const normalized = normalizeName(phrase);
+  if (!normalized) return [];
+
+  return catalogue.filter((p) => p.isActive && isNameOrAliasMatch(p, normalized));
+}
+
+/**
+ * Products whose name or alias CONTAINS the phrase as whole words ("chawal" -> "Basmati chawal").
+ * Only used to ASK the shopkeeper, never to pick silently. The other way round (the phrase contains
+ * a short alias, "lal mirch" contains "mirch") is never used: that was bug B1.
+ */
+function findProductsContaining(catalogue: ProductRecord[], phrase: string): ProductRecord[] {
+  const words = normalizeName(phrase).split(' ').filter(Boolean);
+  if (words.length === 0) return [];
+
+  const contains = (candidate: string): boolean => {
+    const candidateWords = normalizeName(candidate).split(' ');
+    for (let start = 0; start + words.length <= candidateWords.length; start += 1) {
+      if (words.every((word, offset) => candidateWords[start + offset] === word)) return true;
+    }
+    return false;
+  };
+
+  return catalogue.filter(
+    (p) => p.isActive && (contains(p.name) || p.aliases.some(contains)),
+  );
+}
+
 /**
  * Matches a parsed NLU item against the active catalogue of products.
  *
  * Rules:
- * 1. If NLU item flagged needs_review or product is 'unknown', never match silently.
- * 2. Look for exact name or alias matches.
- * 3. If multiple distinct products match, report ambiguous.
+ * 1. Find the product by its WHOLE name or alias, never by a part of it. "lal mirch" must not
+ *    land on "Hari mirch" just because both contain "mirch" (B1). The NLU returns the catalogue id
+ *    ("lal_mirch"); when the shop has no such product, the words the shopkeeper said (`surface`)
+ *    are tried too, so the shop's own products ("chapati") can be found.
+ * 2. Nothing found -> not_found (the app offers to create a custom item).
+ *    More than one product found -> ambiguous.
+ * 3. needs_review or confidence below MIN_CONFIDENCE -> needs_review: always ask the shopkeeper,
+ *    never add silently (B3). `options.reviewConfirmed` skips this once they said yes.
  * 4. Check unit compatibility via unit reconciliation. If unit is incompatible, report incompatible_unit.
  * 5. Keep the quantity in the unit that was SAID (2 piece stays 2 piece, 500 g stays 500 g).
  *    No conversion to the catalogue unit, so nothing is rounded.
@@ -80,56 +132,45 @@ function isNameOrAliasMatch(product: ProductRecord, query: string): boolean {
 export function matchParsedItemToProduct(
   parsedItem: ParsedItem,
   catalogue: ProductRecord[],
+  options: MatchOptions = {},
 ): ProductMatchResult {
-  const queryProduct = parsedItem.product;
+  const queryProduct = parsedItem.product?.trim() ?? '';
+  const isUnknown = !queryProduct || queryProduct.toLowerCase() === 'unknown';
+  const surface = parsedItem.surface?.trim() || null;
 
-  // Rule 1: Unknown or review-flagged product
-  if (!queryProduct || queryProduct.toLowerCase() === 'unknown') {
-    return {
-      status: 'not_found',
-      product: null,
-      ...EMPTY_MATCH,
-      candidateProducts: [],
-      clarificationMessage: 'Yeh cheez catalogue mein nahi mili. Baraye meherbani cheez ka naam dobara batayein.',
-      reason: 'Product name is unknown or unparsed.',
-    };
+  let matchedCandidates = isUnknown ? [] : findProductsByName(catalogue, queryProduct);
+
+  if (matchedCandidates.length === 0 && surface) {
+    matchedCandidates = findProductsByName(catalogue, surface);
   }
 
-  const normQuery = normalizeName(queryProduct);
-
-  // Exact matches on name or alias
-  const exactMatches = catalogue.filter((p) => p.isActive && isNameOrAliasMatch(p, normQuery));
-
-  let matchedCandidates = exactMatches;
-
-  // If no exact match, look for sub-phrase or word overlap matches cautiously
+  // No product has exactly this name: products that contain it ("chawal" -> "Basmati chawal")
+  // are only suggested, and the shopkeeper is always asked.
+  let onlySuggested = false;
   if (matchedCandidates.length === 0) {
-    matchedCandidates = catalogue.filter((p) => {
-      if (!p.isActive) return false;
-      const pName = normalizeName(p.name);
-      // match if product name contains query or query contains product name as complete word
-      const nameWords = pName.split(' ');
-      const queryWords = normQuery.split(' ');
-      return (
-        nameWords.includes(normQuery) ||
-        queryWords.includes(pName) ||
-        p.aliases.some((a) => {
-          const aWords = normalizeName(a).split(' ');
-          return aWords.includes(normQuery) || queryWords.includes(normalizeName(a));
-        })
-      );
-    });
+    matchedCandidates = isUnknown ? [] : findProductsContaining(catalogue, queryProduct);
+    if (matchedCandidates.length === 0 && surface) {
+      matchedCandidates = findProductsContaining(catalogue, surface);
+    }
+    onlySuggested = matchedCandidates.length > 0;
   }
 
   // 0 candidates -> not found
   if (matchedCandidates.length === 0) {
+    const spokenName = surface ?? (isUnknown ? null : catalogueIdToName(queryProduct));
+
     return {
       status: 'not_found',
       product: null,
       ...EMPTY_MATCH,
+      spokenName,
       candidateProducts: [],
-      clarificationMessage: `"${queryProduct}" catalogue mein nahi mila. Baraye meherbani cheez dobara batayein.`,
-      reason: `No matching active product found for "${queryProduct}".`,
+      clarificationMessage: spokenName
+        ? `"${spokenName}" catalogue mein nahi mila.`
+        : 'Yeh cheez catalogue mein nahi mili. Baraye meherbani cheez ka naam dobara batayein.',
+      reason: isUnknown
+        ? 'Product name is unknown or unparsed.'
+        : `No matching active product found for "${queryProduct}".`,
     };
   }
 
@@ -142,7 +183,7 @@ export function matchParsedItemToProduct(
       ...EMPTY_MATCH,
       candidateProducts: matchedCandidates,
       clarificationMessage: `Aap ka matlab ${candidateNames} mein se kya hai?`,
-      reason: `Multiple products matched "${queryProduct}".`,
+      reason: `Multiple products matched "${queryProduct || surface}".`,
     };
   }
 
@@ -258,6 +299,28 @@ export function matchParsedItemToProduct(
     priceSource = 'catalogue';
   }
 
+  // The NLU is not sure (or says "ask"), or the name was only a partial match:
+  // ask the shopkeeper, never add silently. Done last so unusable items get their own message.
+  if (!options.reviewConfirmed) {
+    const lowConfidence =
+      typeof parsedItem.confidence === 'number' && parsedItem.confidence < MIN_CONFIDENCE;
+
+    if (parsedItem.needs_review || lowConfidence || onlySuggested) {
+      return {
+        status: 'needs_review',
+        product: selected,
+        ...EMPTY_MATCH,
+        candidateProducts: [selected],
+        clarificationMessage: `Kya aap ka matlab ${selected.name} hai? Haan ya nahi bolein.`,
+        reason: parsedItem.needs_review
+          ? 'The NLU flagged this item for review.'
+          : onlySuggested
+            ? `"${queryProduct || surface}" is only part of the name "${selected.name}".`
+            : `NLU confidence ${parsedItem.confidence} is below ${MIN_CONFIDENCE}.`,
+      };
+    }
+  }
+
   return {
     status: 'exact',
     product: selected,
@@ -265,6 +328,7 @@ export function matchParsedItemToProduct(
     unit: billedUnit,
     pricing,
     priceSource,
+    spokenName: null,
     candidateProducts: [selected],
   };
 }

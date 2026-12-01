@@ -46,7 +46,9 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "catalogue:sync": "node scripts/sync-catalogue.mjs",
+    "catalogue:check": "node scripts/sync-catalogue.mjs --check"
   },
   "private": true,
   "packageManager": "pnpm@12.25.1"

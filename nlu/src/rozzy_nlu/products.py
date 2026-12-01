@@ -1,68 +1,35 @@
-"""Product catalogue used by the data generator.
+"""Product catalogue for the NLU, read from the repo's single source of truth: catalogue/products.json.
 
-PRODUCTS: canonical_name -> (roman Urdu spellings, allowed units)
-PA_EXTRA: canonical_name -> extra Roman Punjabi spellings
+The app (mobile/) is built from the same file, so both sides always know the same products.
+To add or change a product: edit catalogue/products.json (see catalogue/README.md), then
+regenerate the data and retrain (docs/NLU.md).
 
-NOTE: Punjabi spellings are a STARTER list written by Claude. They MUST be reviewed by a
-native Pakistani Punjabi speaker (see docs/NLU.md, "Known limits").
-To add a product: add it to PRODUCTS (and PA_EXTRA if the Punjabi word differs), add its unit
-rules in data_gen.unit_choices(), then regenerate the data and retrain.
+Set ROZZY_CATALOGUE to read a different file (tests do this).
 """
+import json
+import os
+import pathlib
 
-PRODUCTS = {'ata': (['ata', 'aata', 'atta'], ['kg']),
- 'maida': (['maida', 'meda'], ['kg']),
- 'chawal': (['chawal', 'chaval'], ['kg']),
- 'cheeni': (['cheeni', 'chini', 'cheni'], ['kg']),
- 'namak': (['namak', 'namuk'], ['kg', 'packet']),
- 'lal_mirch': (['lal mirch', 'mirch'], ['kg']),
- 'haldi': (['haldi', 'haldee'], ['kg']),
- 'dhania': (['dhania', 'dhaniya'], ['kg']),
- 'zeera': (['zeera', 'jeera'], ['kg']),
- 'daal_chana': (['daal chana', 'chana daal'], ['kg']),
- 'daal_masoor': (['daal masoor', 'masoor daal'], ['kg']),
- 'daal_mash': (['daal mash', 'mash daal'], ['kg']),
- 'chanay': (['chanay', 'chane'], ['kg']),
- 'lobia': (['lobia', 'lobiya'], ['kg']),
- 'doodh': (['doodh', 'dudh'], ['L', 'packet']),
- 'dahi': (['dahi', 'dahee'], ['kg']),
- 'makhan': (['makhan', 'makkhan'], ['kg', 'packet']),
- 'ghee': (['ghee', 'desi ghee'], ['kg', 'packet']),
- 'tel': (['tel', 'oil', 'cooking oil'], ['L', 'packet']),
- 'anday': (['anday', 'ande'], ['dozen']),
- 'chai': (['chai patti', 'chai'], ['kg', 'packet']),
- 'sabun': (['sabun', 'soap'], ['piece']),
- 'surf': (['surf', 'washing powder'], ['kg', 'packet']),
- 'biscuit': (['biscuit', 'biscut'], ['packet']),
- 'noodles': (['noodles', 'nudles'], ['packet']),
- 'aloo': (['aloo', 'alu'], ['kg']),
- 'pyaz': (['pyaz', 'pyaaz'], ['kg']),
- 'tamatar': (['tamatar', 'tamater'], ['kg']),
- 'lehsan': (['lehsan', 'lehsun'], ['kg']),
- 'adrak': (['adrak', 'adrakh'], ['kg']),
- 'kela': (['kela', 'kaila'], ['dozen']),
- 'seb': (['seb', 'saib'], ['kg']),
- 'gur': (['gur', 'gurr'], ['kg']),
- 'khajoor': (['khajoor', 'khajur'], ['kg']),
- 'badam': (['badam', 'badaam'], ['kg']),
- 'bread': (['double roti', 'bread'], ['piece']),
- 'cold_drink': (['cold drink', 'coke'], ['L', 'piece']),
- 'machis': (['machis', 'maachis'], ['packet', 'piece']),
- 'mombatti': (['mombatti', 'mombati'], ['dozen', 'packet'])}
+CATALOGUE_PATH = pathlib.Path(
+    os.getenv("ROZZY_CATALOGUE", pathlib.Path(__file__).resolve().parents[3] / "catalogue" / "products.json")
+)
 
-PA_EXTRA = {'cheeni': ['khand', 'khaand', 'chini'],
- 'chawal': ['chaul', 'chawal'],
- 'doodh': ['dudh', 'dhud', 'dhudh'],
- 'pyaz': ['piyaz', 'pyaz', 'gandhe'],
- 'lehsan': ['lasan', 'lehsan'],
- 'anday': ['ande', 'auday'],
- 'lal_mirch': ['mirchan', 'lal mirch'],
- 'kela': ['kele', 'kela'],
- 'chanay': ['channe', 'chanay'],
- 'tamatar': ['tamatar', 'timatar'],
- 'aloo': ['aloo', 'alu', 'aaloo'],
- 'dahi': ['dahi', 'dahin'],
- 'namak': ['loon', 'noon'],
- 'ghee': ['ghiu', 'ghee'],
- 'chai': ['chah patti', 'chah'],
- 'gur': ['gudd', 'gur'],
- 'seb': ['seb']}
+
+def load_catalogue(path=CATALOGUE_PATH):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)["products"]
+
+
+CATALOGUE = load_catalogue()
+
+# id -> Roman Urdu spellings (what the shopkeeper may say)
+PRODUCTS = {p["id"]: list(p["spellings"]) for p in CATALOGUE}
+# id -> extra Roman Punjabi spellings. NOTE: a STARTER list, needs review by a native Punjabi speaker.
+PA_EXTRA = {p["id"]: list(p["paSpellings"]) for p in CATALOGUE if p.get("paSpellings")}
+# id -> category (decides which units the data generator uses for it)
+CATEGORY = {p["id"]: p["category"] for p in CATALOGUE}
+# id -> unit meant when the shopkeeper says "2 ande" (no unit). The app unit names match the NLU ones here.
+SPOKEN_UNIT = {p["id"]: p["spokenUnit"] for p in CATALOGUE if p.get("spokenUnit")}
+# products measured in litres (their "base unit" is L, not kg)
+LIQUIDS = {p["id"] for p in CATALOGUE if p["category"] in ("liquid", "bottle")}
+DOZEN_PRODUCTS = {p["id"] for p in CATALOGUE if p["category"] == "dozen"}
