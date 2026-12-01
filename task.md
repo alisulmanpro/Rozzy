@@ -246,7 +246,7 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 
 **Done jab:** 3 alag phones par "do kilo ata aur ek kilo cheeni" sahi bill banata hai.
 
-**Status:** code ready, PR neeche. Phone test baaki (sandbox me native build nahi): `docs/voice-findings.md` ke 12 tests 3-5 phones par. Task tab tick hoga jab 3 phones par Done-jab sach ho. Raaste me ek NLU bug mila: "ata" par confidence 0.87 tha (makki ka ata ki wajah se), is liye "do kilo ata aur ek kilo cheeni" hamesha poochta tha. Catalogue ke exact naam ab pakke (confidence 1.0), alag commit me.
+**Status:** code ready, PR #7 (CI green: pytest 76, typecheck, lint, 449 Jest tests). Phone test baaki (sandbox me native build nahi): `docs/voice-findings.md` ke 12 tests 3-5 phones par. Task tab tick hoga jab 3 phones par Done-jab sach ho. Raaste me ek NLU bug mila: "ata" par confidence 0.87 tha (makki ka ata ki wajah se), is liye "do kilo ata aur ek kilo cheeni" hamesha poochta tha. Catalogue ke exact naam ab pakke (confidence 1.0), alag commit me.
 
 ---
 
