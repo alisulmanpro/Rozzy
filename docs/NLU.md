@@ -27,7 +27,7 @@ These are measured on data from the same generator as training, so they are **no
 1. Test data is synthetic. Real accuracy is lower. Make a hand-written `nlu/data/Test_human.csv` (100-200 sentences) and never train on it.
 2. Items with no separator ("ata chawal cheeni") are read as one item (flagged `needs_review`).
 3. Two numbers next to each other ("kele 6 65 rupey") can swap qty and price.
-4. Only 37 products. A new product comes out as `unknown` (this is correct behaviour). Add products in `products.py`.
+4. Only 39 products. A new product comes out as `unknown` (this is correct behaviour). Add products in `products.py`.
 5. Punjabi spellings are a starter list written by Claude, partly from an Indian-published book. **A native Pakistani Punjabi speaker must review them.**
 6. `mann` = 40 kg and `seer` = 1 kg are assumptions; they differ by region. Change `FACTOR` in `vocab.py`.
 7. "adha kilo dudh" comes out in kg, not litres.
