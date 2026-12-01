@@ -1,0 +1,6 @@
+allowBuilds:
+  '@parcel/watcher': false
+  expo-sqlite: false
+permissions:
+  expo-sqlite:
+    skills: false

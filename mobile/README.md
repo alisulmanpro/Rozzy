@@ -6,12 +6,15 @@ This folder is the full Expo app (Expo SDK 58, Expo Router, `expo-sqlite`, `expo
 
 ```bash
 cd mobile
-npm install
-npx expo start
+pnpm install
+pnpm exec expo start
 ```
 
+This project uses **pnpm** (version pinned in `package.json`). Do not run `npm install`: it would create a second lockfile.
+To add an Expo package use `npx expo install <package>`; Expo detects `pnpm-lock.yaml` and uses pnpm.
+
 Voice recognition uses a native module, so it needs a **development build**
-(`npm run android`, or `eas build --profile development`). In Expo Go the app falls back to a simpler voice screen.
+(`pnpm run android`, or `eas build --profile development`). In Expo Go the app falls back to a simpler voice screen.
 
 Set the backend address with `EXPO_PUBLIC_API_URL` (Android emulator default `http://10.0.2.2:8000`;
 real phone: your PC's LAN IP). See `docs/ARCHITECTURE.md` for the design.
@@ -20,9 +23,9 @@ real phone: your PC's LAN IP). See `docs/ARCHITECTURE.md` for the design.
 
 | Command | What it does |
 |---|---|
-| `npm run typecheck` | TypeScript check (`tsc --noEmit`) |
-| `npm run lint` | ESLint (`expo lint`) |
-| `npm test` | Jest unit tests in `tests/` (Node 22+ needed: the database tests use built-in `node:sqlite`) |
+| `pnpm run typecheck` | TypeScript check (`tsc --noEmit`) |
+| `pnpm run lint` | ESLint (`expo lint`) |
+| `pnpm test` | Jest unit tests in `tests/` (Node 22+ needed: the database tests use built-in `node:sqlite`) |
 
 ## Folder map
 

@@ -92,7 +92,7 @@ rozzy/
 
 ## Quick start (about 5 minutes)
 
-**You need:** Python 3.11+, Node.js 22+ (the mobile tests use Node's built-in `node:sqlite`), Git. Android Studio emulator or the *Expo Go* app on a phone.
+**You need:** Python 3.11+, Node.js 22+ (the mobile tests use Node's built-in `node:sqlite`), pnpm 12 (`npm install -g pnpm`; the exact version is pinned in `mobile/package.json`), Git. Android Studio emulator or the *Expo Go* app on a phone.
 
 ### 1. Clone
 
@@ -126,9 +126,9 @@ A trained model is already included at `nlu/models/rozzy_nlu_model.joblib`, so y
 
 ```bash
 cd mobile
-npm install
-npm test            # unit tests (Jest)
-npx expo start
+pnpm install
+pnpm test           # unit tests (Jest)
+pnpm exec expo start
 ```
 
 See `mobile/README.md` for all commands.
@@ -155,7 +155,7 @@ The model file must be loaded with the **same scikit-learn version** it was trai
 
 See `docs/ARCHITECTURE.md` for the design and `docs/NLU.md` for the model. Please:
 - Create a branch (`feature/...`) and open a pull request; do not push to `main` directly.
-- Run `pytest` (repo root) and, in `mobile/`, `npm run typecheck && npm run lint && npm test` before you push.
+- Run `pytest` (repo root) and, in `mobile/`, `pnpm run typecheck && pnpm run lint && pnpm test` before you push.
   GitHub Actions runs the same checks on every pull request.
 - Never put customer names or phone numbers into datasets.
 

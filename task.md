@@ -165,10 +165,11 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 - [ ] ⚠️ D5: `ItemEditScreen` + `item-edit` route delete ya rakho
 - [x] `expo-modules-core` ka direct import (`src/app/voice.tsx`) theek karo, ye `package.json` me declare nahi hai
 - [x] README status table, `mobile/README.md`, `docs/NLU.md` (39 products) update
+- [x] Ali ki request: `npm` → `pnpm` (`pnpm-lock.yaml`, `packageManager` pin, CI aur docs pnpm par)
 
-**Done jab:** PR kholte hi CI chalta hai aur `npm test` sahi result deta hai.
+**Done jab:** PR kholte hi CI chalta hai aur `pnpm test` sahi result deta hai.
 
-**Status:** PR #2 khula, CI green (pytest 12 + Jest 28 tests, typecheck, lint). Do cheezein Ali ke faisle/setting par baaki hain: branch protection aur D5. Ye dono hone par upar Progress me Task 1 tick hoga.
+**Status:** PR #2 merge ho gaya (CI green: pytest 12 + Jest 28 tests, typecheck, lint). npm → pnpm switch PR #3 me hai (CI green). Do cheezein Ali ke faisle/setting par baaki hain: branch protection aur D5. Ye dono hone par upar Progress me Task 1 tick hoga.
 
 ---
 
@@ -413,7 +414,7 @@ mobile/src/
 - [ ] Production build me "server address" setting chhupao (dev/staging only)
 - [ ] Android: R8/ProGuard on (`expo-build-properties`), `allowBackup` faisla, debug logs band
 - [ ] Certificate pinning: abhi nahi lagayenge. Kyun, ye `docs/SECURITY.md` me likho. Apna domain ho to dobara dekhenge
-- [ ] `pip-audit` + `npm audit` CI me
+- [ ] `pip-audit` + `pnpm audit` CI me
 - [ ] Logs me customer naam/phone nahi
 - [ ] `docs/SECURITY.md`: chhota threat model (kya chori ho sakta hai, kaise rokenge)
 
