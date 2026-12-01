@@ -167,9 +167,9 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 - [x] README status table, `mobile/README.md`, `docs/NLU.md` (39 products) update
 - [x] Ali ki request: `npm` → `pnpm` (`pnpm-lock.yaml`, `packageManager` pin, CI aur docs pnpm par)
 
-**Done jab:** PR kholte hi CI chalta hai aur `npm test` sahi result deta hai.
+**Done jab:** PR kholte hi CI chalta hai aur `pnpm test` sahi result deta hai.
 
-**Status:** PR #2 khula, CI green (pytest 12 + Jest 28 tests, typecheck, lint). Do cheezein Ali ke faisle/setting par baaki hain: branch protection aur D5. Ye dono hone par upar Progress me Task 1 tick hoga.
+**Status:** PR #2 merge ho gaya (CI green: pytest 12 + Jest 28 tests, typecheck, lint). npm → pnpm switch PR #3 me hai (CI green). Do cheezein Ali ke faisle/setting par baaki hain: branch protection aur D5. Ye dono hone par upar Progress me Task 1 tick hoga.
 
 ---
 
