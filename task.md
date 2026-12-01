@@ -155,18 +155,20 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 **Hal (kya hoga):** pehle ek aisa jaal bichayenge jo aage ke har task ki galti pakde.
 
 **Checklist:**
-- [ ] Jest + `jest-expo` set karo, purani 5 test files migrate karo (same assertions)
-- [ ] `package.json` scripts: `test`, `typecheck` (`tsc --noEmit`), `lint`
-- [ ] SQLite tests ke liye `node:sqlite` wala helper rakho (migration test pehle se use karta hai)
-- [ ] `run-tests.js` delete
-- [ ] `.github/workflows/ci.yml`: backend (`pytest nlu backend`) + mobile (typecheck, lint, test), har PR par
+- [x] Jest + `jest-expo` set karo, purani 5 test files migrate karo (same assertions)
+- [x] `package.json` scripts: `test`, `typecheck` (`tsc --noEmit`), `lint`
+- [x] SQLite tests ke liye `node:sqlite` wala helper rakho (migration test pehle se use karta hai)
+- [x] `run-tests.js` delete
+- [x] `.github/workflows/ci.yml`: backend (`pytest nlu backend`) + mobile (typecheck, lint, test), har PR par
 - [ ] GitHub me `main` par direct push band (branch protection)
-- [ ] Dead code delete: `mobile/App.tsx`, `mobile/index.ts`, `src/screens/ParseScreen.tsx`
+- [x] Dead code delete: `mobile/App.tsx`, `mobile/index.ts`, `src/screens/ParseScreen.tsx`
 - [ ] ⚠️ D5: `ItemEditScreen` + `item-edit` route delete ya rakho
-- [ ] `expo-modules-core` ka direct import (`src/app/voice.tsx`) theek karo, ye `package.json` me declare nahi hai
-- [ ] README status table, `mobile/README.md`, `docs/NLU.md` (39 products) update
+- [x] `expo-modules-core` ka direct import (`src/app/voice.tsx`) theek karo, ye `package.json` me declare nahi hai
+- [x] README status table, `mobile/README.md`, `docs/NLU.md` (39 products) update
 
 **Done jab:** PR kholte hi CI chalta hai aur `npm test` sahi result deta hai.
+
+**Status:** PR #2 khula, CI green (pytest 12 + Jest 28 tests, typecheck, lint). Do cheezein Ali ke faisle/setting par baaki hain: branch protection aur D5. Ye dono hone par upar Progress me Task 1 tick hoga.
 
 ---
 
