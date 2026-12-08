@@ -26,6 +26,8 @@ jobs:
     steps:
       - name: Skip quietly without a token
         id: gate
+        # the mobile/ folder does not exist yet (nothing is checked out), so do not start inside it
+        working-directory: ${{ github.workspace }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then echo "No EXPO_TOKEN secret: preview build skipped."; echo "run=no" >> "$GITHUB_OUTPUT"; else echo "run=yes" >> "$GITHUB_OUTPUT"; fi
 
