@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { voicePalette } from '@/shared/theme';
 
 type EnergyCoreProps = {
   audioLevel: number;
@@ -116,7 +117,7 @@ export default function EnergyCore({
         ]}
       >
         <LinearGradient
-          colors={['#35B9FF', '#7136F5', '#310B91', '#10052F']}
+          colors={[voicePalette.cyan, voicePalette.accentPurple, voicePalette.accentDeep, voicePalette.night] as const}
           locations={[0, 0.28, 0.7, 1]}
           start={{ x: 0.12, y: 0.08 }}
           end={{ x: 0.88, y: 0.95 }}
@@ -153,8 +154,8 @@ const styles = StyleSheet.create({
     width: 270,
     height: 270,
     borderRadius: 135,
-    backgroundColor: '#702BFF',
-    shadowColor: '#7B2CF5',
+    backgroundColor: voicePalette.accentMid,
+    shadowColor: voicePalette.accentPurple,
     shadowOpacity: 0.9,
     shadowRadius: 55,
     elevation: 20,
@@ -165,14 +166,14 @@ const styles = StyleSheet.create({
     height: 285,
     borderRadius: 143,
     borderWidth: 2,
-    borderColor: '#8A4CFF',
+    borderColor: voicePalette.accentBright,
   },
   orb: {
     width: 220,
     height: 220,
     borderRadius: 110,
     overflow: 'hidden',
-    shadowColor: '#8A36FF',
+    shadowColor: voicePalette.accent,
     shadowOpacity: 0.8,
     shadowRadius: 35,
     elevation: 22,
@@ -191,7 +192,7 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     top: 23,
     left: 27,
-    backgroundColor: 'rgba(151, 207, 255, 0.28)',
+    backgroundColor: voicePalette.cyanSoft,
     transform: [{ rotate: '-35deg' }],
   },
   innerGlow: {
@@ -199,15 +200,15 @@ const styles = StyleSheet.create({
     width: 165,
     height: 165,
     borderRadius: 83,
-    backgroundColor: 'rgba(112, 49, 255, 0.28)',
+    backgroundColor: voicePalette.violetGlow,
   },
   core: {
     width: 110,
     height: 110,
     borderRadius: 55,
-    backgroundColor: 'rgba(28, 9, 88, 0.18)',
+    backgroundColor: voicePalette.deepHaze,
     borderWidth: 1,
-    borderColor: 'rgba(183, 158, 255, 0.25)',
+    borderColor: voicePalette.violetHaze,
   },
   waveRing: {
     position: 'absolute',
@@ -215,6 +216,6 @@ const styles = StyleSheet.create({
     height: 315,
     borderRadius: 158,
     borderWidth: 1,
-    borderColor: 'rgba(69, 196, 255, 0.65)',
+    borderColor: voicePalette.cyanGlow,
   },
 });

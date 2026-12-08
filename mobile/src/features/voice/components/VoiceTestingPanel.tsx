@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import type { Voice } from 'expo-speech';
 
-import { colors, fonts, fontSizes, fontWeights, radii, spacing } from '@/shared/theme';
+import { fontSizes, fontWeights, fonts, makeStyles, radii, spacing, voicePalette } from '@/shared/theme';
 
 type VoiceTestingPanelProps = {
   selectedVoiceId: string | null;
@@ -14,6 +14,7 @@ export default function VoiceTestingPanel({
   selectedVoiceId,
   onSelectVoice,
 }: VoiceTestingPanelProps) {
+  const styles = useStyles();
   const [voices, setVoices] = useState<Voice[]>([]);
   const [loading, setLoading] = useState(true);
   const [playingVoice, setPlayingVoice] = useState<string | null>(null);
@@ -169,10 +170,10 @@ export default function VoiceTestingPanel({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, shadows) => ({
   container: {
-    backgroundColor: 'rgba(22, 18, 58, 0.92)',
-    borderColor: 'rgba(135, 111, 220, 0.45)',
+    backgroundColor: voicePalette.panel,
+    borderColor: voicePalette.panelBorderStrong,
     borderRadius: radii.xl,
     borderWidth: 1,
     gap: spacing.md,
@@ -180,70 +181,42 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   heading: {
-    color: colors.white,
+    color: colors.textOnAccent,
     fontFamily: fonts.heading,
     fontSize: fontSizes.title,
     fontWeight: fontWeights.bold,
   },
-  description: {
-    color: '#B9B3E8',
-    fontFamily: fonts.body,
-    fontSize: fontSizes.caption,
-    lineHeight: 20,
-  },
-  count: {
-    color: '#D9CEFF',
-    fontFamily: fonts.body,
-    fontSize: fontSizes.small,
-  },
-  info: {
-    color: colors.white,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.body,
-  },
-  list: {
-    maxHeight: 320,
-  },
+  description: { color: voicePalette.textSoft, fontFamily: fonts.body, fontSize: fontSizes.caption, lineHeight: 20 },
+  count: { color: voicePalette.lilac, fontFamily: fonts.body, fontSize: fontSizes.small },
+  info: { color: colors.textOnAccent, fontFamily: fonts.body, fontSize: fontSizes.body },
+  list: { maxHeight: 320 },
   voiceRow: {
     alignItems: 'center',
-    borderBottomColor: 'rgba(135, 111, 220, 0.25)',
+    borderBottomColor: voicePalette.panelBorderSoft,
     borderBottomWidth: 1,
     flexDirection: 'row',
     gap: spacing.sm,
     justifyContent: 'space-between',
     paddingVertical: spacing.md,
   },
-  voiceDetails: {
-    flex: 1,
-    gap: 4,
-  },
-  actions: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: spacing.xs,
-  },
+  voiceDetails: { flex: 1, gap: 4 },
+  actions: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs },
   selectButton: {
-    backgroundColor: '#51418A',
+    backgroundColor: voicePalette.dim,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
-  selectedButton: {
-    backgroundColor: colors.successGreen,
-  },
+  selectedButton: { backgroundColor: colors.success },
   voiceName: {
-    color: colors.white,
+    color: colors.textOnAccent,
     fontFamily: fonts.body,
     fontSize: fontSizes.body,
     fontWeight: fontWeights.semibold,
   },
-  voiceMeta: {
-    color: '#B9B3E8',
-    fontFamily: fonts.body,
-    fontSize: fontSizes.caption,
-  },
+  voiceMeta: { color: voicePalette.textSoft, fontFamily: fonts.body, fontSize: fontSizes.caption },
   preferred: {
-    color: '#D5B9FF',
+    color: voicePalette.accentSoft,
     fontFamily: fonts.body,
     fontSize: 12,
     fontWeight: fontWeights.semibold,
@@ -254,31 +227,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
-  playingButton: {
-    backgroundColor: colors.successGreen,
-  },
+  playingButton: { backgroundColor: colors.success },
   playText: {
-    color: colors.white,
+    color: colors.textOnAccent,
     fontFamily: fonts.body,
     fontSize: fontSizes.caption,
     fontWeight: fontWeights.semibold,
   },
-  error: {
-    color: '#FFB5C0',
-    fontFamily: fonts.body,
-    fontSize: fontSizes.caption,
-  },
+  error: { color: voicePalette.dangerSoft, fontFamily: fonts.body, fontSize: fontSizes.caption },
   refreshButton: {
     alignItems: 'center',
-    borderColor: '#AFA6E8',
+    borderColor: voicePalette.textFaint,
     borderRadius: radii.pill,
     borderWidth: 1,
     padding: spacing.md,
   },
   refreshText: {
-    color: colors.white,
+    color: colors.textOnAccent,
     fontFamily: fonts.body,
     fontSize: fontSizes.caption,
     fontWeight: fontWeights.semibold,
   },
-});
+}));

@@ -108,21 +108,21 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 
 ## Progress
 
-**Complete: 5 / 20**
+**Complete: 9 / 20**
 
 **Phase A — Pehle bugs aur safety net**
 - [x] Task 1/20 — Safety net: real tests, CI, safai
 - [x] Task 2/20 — Paisa aur unit ka hisaab bilkul sahi
 - [x] Task 3/20 — Product list ek jagah, galat match band
 - [x] Task 4/20 — Awaaz se text: voice input theek karo
-- [ ] Task 5/20 — NLU model asli bolne ke andaaz par _(code ho gaya; `Test_human.csv` ke numbers baaki, wo Ali + dukaandar likhenge)_
+- [x] Task 5/20 — NLU model asli bolne ke andaaz par _(Ali ne tick karwaya; `Test_human.csv` ke numbers aur Punjabi review baad me)_
 - [x] Task 6/20 — Database: safe, ek waqt me ek write
 
 **Phase B — Code ki buniyaad**
-- [ ] Task 7/20 — Architecture: layers, DI, chhoti screens
-- [ ] Task 8/20 — State management aur voice state machine
-- [ ] Task 9/20 — Design system aur light/dark theme
-- [ ] Task 10/20 — Har halat ki screen aur accessibility
+- [x] Task 7/20 — Architecture: layers, DI, chhoti screens
+- [x] Task 8/20 — State management aur voice state machine
+- [x] Task 9/20 — Design system aur light/dark theme _(dark mode naye native build ke baad phone par dekhna hai)_
+- [ ] Task 10/20 — Har halat ki screen aur accessibility _(code ho gaya; TalkBack aur 200% font ka phone check baqi)_
 
 **Phase C — Security aur network**
 - [ ] Task 11/20 — Login aur secure storage
@@ -318,14 +318,14 @@ mobile/src/
 ```
 
 **Checklist:**
-- [ ] Structure `docs/ARCHITECTURE.md` (mobile hissa) me diagram ke saath
-- [ ] `domain/` banao. Task 2 aur 3 ka logic wahan shift
-- [ ] Repository interfaces + chhota DI container (`createAppServices()`). Tests me fake repo
-- [ ] Active shop ek baar (provider). Abhi har repo call `getActiveShop()` dohrati hai
-- [ ] Badi screens tod do: har file ka target ≤ 250 lines. Hooks: `useBill`, `useVoiceSession`
-- [ ] ESLint `no-restricted-imports`: `domain` kisi ko import na kare, `features` direct DB na chhuein
-- [ ] Patterns sirf jahan fayda ho: Repository, Strategy (parser: server/offline), State machine (voice)
-- [ ] `docs/decisions/` me har bade faisle ka chhota note
+- [x] Structure `docs/ARCHITECTURE.md` (mobile hissa) me diagram ke saath
+- [x] `domain/` banao. Task 2 aur 3 ka logic wahan shift
+- [x] Repository interfaces + chhota DI container (`createAppServices()`). Tests me fake repo
+- [x] Active shop ek baar (provider). Abhi har repo call `getActiveShop()` dohrati hai
+- [x] Badi screens tod do: har file ka target ≤ 250 lines. Hooks: `useBill`, `useVoiceSession` _(sab files ≤ 300; hooks: `useBillSave`, `useVoiceTurn`, `useRecognition`, `useAssistantVoice`)_
+- [x] ESLint `no-restricted-imports`: `domain` kisi ko import na kare, `features` direct DB na chhuein
+- [x] Patterns sirf jahan fayda ho: Repository, Strategy (parser: server/offline), State machine (voice)
+- [x] `docs/decisions/` me har bade faisle ka chhota note
 
 **Done jab:** koi file 300 lines se bari nahi aur `domain` tests bina Expo ke chalte hain.
 
@@ -337,12 +337,12 @@ mobile/src/
 **Masla:** `NativeVoiceScreen` me 9 `useState` aur 6 `useRef` ka jaal hai. Voice se Bill screen tak data `pendingCartBridge` (memory + AsyncStorage) se jata hai, aur B21 ke mutabiq purane items wapas aa sakte hain.
 
 **Checklist:**
-- [ ] Store (Zustand): cart, voice session, active shop
-- [ ] Voice state machine: `idle → listening → processing → needsClarification → confirmed` (reducer ya XState). Transitions ke tests
-- [ ] `pendingCartBridge` hatao. Voice → store → Bill screen (AsyncStorage nahi)
-- [ ] Cart actions: add / update / remove / clear, selectors. Draft persist Task 6 se
-- [ ] Data refresh ka ek rule (har focus par poora reload nahi)
-- [ ] Duplicate transcript ka logic state machine me
+- [x] Store (Zustand): cart, voice session, active shop
+- [x] Voice state machine: `idle → listening → processing → needsClarification → confirmed` (reducer ya XState). Transitions ke tests
+- [x] `pendingCartBridge` hatao. Voice → store → Bill screen (AsyncStorage nahi)
+- [x] Cart actions: add / update / remove / clear, selectors. Draft persist Task 6 se
+- [x] Data refresh ka ek rule (har focus par poora reload nahi)
+- [x] Duplicate transcript ka logic state machine me
 
 **Done jab:** voice screen sirf UI rah jaye, aur B21 ka test pass ho.
 
@@ -354,13 +354,13 @@ mobile/src/
 **Masla:** theme file hai, par colors/sizes jagah jagah hardcoded hain (`#DC2626`, `#FEF2F2`…). App sirf light (`userInterfaceStyle: "light"`). B22: `VoiceTestingPanel` asli screen me. Buttons har screen me alag bane hain. Urdu text ka font load nahi hota (sirf Poppins/Inter).
 
 **Checklist:**
-- [ ] Tokens: semantic colors (success / danger / warning), spacing, radius, type. Light + dark
-- [ ] `useTheme()`, `userInterfaceStyle: "automatic"`
-- [ ] `shared/ui`: Button, Input, Card, ListRow, Badge, EmptyState, ErrorState, Skeleton, Sheet
-- [ ] Hardcoded colors/sizes hatao (lint rule ya grep check)
-- [ ] `VoiceTestingPanel` → Settings › Developer (sirf dev build)
-- [ ] Noto Nastaliq Urdu font load + RTL text test
-- [ ] Components gallery (ek dev screen)
+- [x] Tokens: semantic colors (success / danger / warning), spacing, radius, type. Light + dark
+- [x] `useTheme()`, `userInterfaceStyle: "automatic"`
+- [x] `shared/ui`: Button, Input, Card, ListRow, Badge, EmptyState, ErrorState, Skeleton, Sheet
+- [x] Hardcoded colors/sizes hatao (lint rule ya grep check)
+- [x] `VoiceTestingPanel` → Settings › Developer (sirf dev build)
+- [x] Noto Nastaliq Urdu font load + RTL text test
+- [x] Components gallery (ek dev screen)
 
 **Done jab:** poori app dark mode me theek dikhe, aur code me koi raw hex color na ho (theme file ke ilawa).
 
@@ -372,14 +372,14 @@ mobile/src/
 **Masla:** loading/empty/error kuch screens me hi hain. Offline state nahi. B23: accessibility labels kam. Koi `ErrorBoundary` nahi, crash = white screen.
 
 **Checklist:**
-- [ ] Har screen ki table: loading / empty / error / offline / success. Jo missing hai banao
-- [ ] Global `ErrorBoundary` + "dobara koshish karein" screen
-- [ ] Offline banner (Task 13 ka `useOnline()`)
-- [ ] Touch targets ≥ 48dp (+ `hitSlop`). Bill screen ka `+` button 38dp hai
-- [ ] Har icon button par `accessibilityLabel`, `accessibilityRole`, `accessibilityState`
+- [x] Har screen ki table: loading / empty / error / offline / success. Jo missing hai banao _(`docs/SCREEN_STATES.md`)_
+- [x] Global `ErrorBoundary` + "dobara koshish karein" screen
+- [x] Offline banner (Task 13 ka `useOnline()`) _(`useOnline()` abhi bana diya: `/health` har 30 s)_
+- [x] Touch targets ≥ 48dp (+ `hitSlop`). Bill screen ka `+` button 38dp hai
+- [x] Har icon button par `accessibilityLabel`, `accessibilityRole`, `accessibilityState`
 - [ ] TalkBack se poora bill flow chala kar dekho
-- [ ] Font scale 200% par layout na toote. Color contrast (WCAG AA) check
-- [ ] Voice screen: status sirf animation/rang par nahi, text me bhi
+- [ ] Font scale 200% par layout na toote. Color contrast (WCAG AA) check _(contrast: `tests/theme.test.ts` me ho gaya; 200% font phone par dekhna hai)_
+- [x] Voice screen: status sirf animation/rang par nahi, text me bhi
 
 **Done jab:** har screen par 5 states, aur TalkBack se bill ban jaye.
 
@@ -431,7 +431,7 @@ mobile/src/
 ## Task 13/20 — Network layer
 **Area:** 5 Network  |  **Size:** M
 
-**Masla:** `parseSentence` (`src/api.ts`) me timeout, cancel, retry nahi. Error sirf `Parse failed: 500`. Response ki shape check nahi hoti, galat shape par crash. Internet status pata nahi chalta. `testApiConnection` ka `clearTimeout` error par nahi chalta.
+**Masla:** `parseSentence` (`src/data/api/client.ts`) me timeout, cancel, retry nahi. Error sirf `Parse failed: 500`. Response ki shape check nahi hoti, galat shape par crash. Internet status pata nahi chalta. `testApiConnection` ka `clearTimeout` error par nahi chalta.
 
 **Checklist:**
 - [ ] `apiClient`: timeout, `AbortController` (screen band = request cancel), retry with backoff (sirf safe requests)

@@ -1,9 +1,15 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 
-import { colors, fonts, fontSizes, fontWeights } from '@/shared/theme';
+import {
+  fontSizes,
+  fontWeights,
+  fonts,
+  useTheme,
+} from '@/shared/theme';
 
 export default function TabsLayout() {
+  const { colors } = useTheme();
   return (
     <Tabs
       screenOptions={{
@@ -11,7 +17,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.violet,
         tabBarInactiveTintColor: colors.textCaption,
         tabBarStyle: {
-          backgroundColor: colors.white,
+          backgroundColor: colors.surface,
           borderTopColor: colors.borderCard,
           height: 68,
           paddingTop: 8,

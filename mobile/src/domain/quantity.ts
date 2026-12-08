@@ -10,7 +10,7 @@
  * So 0.1 + 0.2 is always exactly 0.3 (100 + 200 = 300), and 2 pieces is
  * always exactly 1/6 of a dozen without any 4-decimal rounding.
  */
-import type { ProductUnit } from '@/shared/data/products';
+import type { ProductUnit } from '@/domain/catalogue/products';
 
 import { MoneyError, parseDecimal } from './money';
 

@@ -7,7 +7,7 @@
  * Rule: total = sum(lines) - discount, in whole paisa.
  * Each line is rounded half up exactly once.
  */
-import type { ProductUnit } from '@/shared/data/products';
+import type { ProductUnit } from '@/domain/catalogue/products';
 
 import { MILLI_PER_UNIT, areSameFamily } from './quantity';
 import { MoneyError, type Paisa, mulDivRound, sumPaisa } from './money';

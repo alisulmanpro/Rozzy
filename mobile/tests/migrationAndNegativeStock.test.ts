@@ -1,5 +1,5 @@
-import { INITIAL_SCHEMA_SQL, DATABASE_VERSION } from '@/core/database/schema';
-import { migrateDatabase } from '@/core/database/migrations';
+import { INITIAL_SCHEMA_SQL, DATABASE_VERSION } from '@/data/db/schema';
+import { migrateDatabase } from '@/data/db/migrations';
 
 import { createExpoDbAdapter, openMemoryDb } from './helpers/sqlite';
 

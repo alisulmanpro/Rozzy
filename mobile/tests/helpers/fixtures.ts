@@ -1,5 +1,5 @@
-import type { ProductRecord } from '@/core/database/repositories/productRepository';
-import type { ParsedItem } from '@/types';
+import type { ProductRecord } from '@/data/repositories/productRepository';
+import type { ParsedItem } from '@/domain/nlu';
 
 /**
  * Builds a ParsedItem the way the NLU backend returns it.

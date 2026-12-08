@@ -2,12 +2,12 @@
  * createBill against a REAL SQLite (node:sqlite) with the real schema.
  * Proves that the database, the Bill screen preview and the receipt numbers agree.
  */
-import { INITIAL_SCHEMA_SQL, DATABASE_VERSION } from '@/core/database/schema';
-import { getDatabase } from '@/core/database/database';
+import { INITIAL_SCHEMA_SQL, DATABASE_VERSION } from '@/data/db/schema';
+import { getDatabase } from '@/data/db/database';
 import {
   createBill,
   getBillById,
-} from '@/core/database/repositories/billRepository';
+} from '@/data/repositories/billRepository';
 import { computeBill } from '@/domain/billing';
 import { formatPaisa } from '@/domain/money';
 import { formatStoredQuantity } from '@/domain/quantity';
@@ -17,8 +17,8 @@ import {
   cartLineInput,
   newCartItem,
   previewCart,
-} from '@/features/billing/cart';
-import type { ProductRecord } from '@/core/database/repositories/productRepository';
+} from '@/domain/cart';
+import type { ProductRecord } from '@/data/repositories/productRepository';
 
 import { makeProduct } from './helpers/fixtures';
 import { createExpoDbAdapter, openMemoryDb, type RawDb } from './helpers/sqlite';
@@ -27,7 +27,7 @@ jest.mock('expo-crypto', () => ({
   randomUUID: () => require('crypto').randomUUID(),
 }));
 
-jest.mock('@/core/database/database', () => ({
+jest.mock('@/data/db/database', () => ({
   getDatabase: jest.fn(),
 }));
 

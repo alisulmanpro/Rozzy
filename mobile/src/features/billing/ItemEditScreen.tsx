@@ -14,12 +14,13 @@ import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-  colors,
-  fonts,
   fontSizes,
   fontWeights,
+  fonts,
+  makeStyles,
   radii,
   spacing,
+  useTheme,
 } from '@/shared/theme';
 
 type OptionId = 'create' | 'laung' | 'zeera';
@@ -28,29 +29,31 @@ const OPTIONS: {
   id: OptionId;
   title: string;
   subtitle: string;
-  subtitleColor: string;
+  subtitleColor: 'textSecondary' | 'textCaption';
 }[] = [
   {
     id: 'create',
     title: 'Ilachi (nayi cheez banayein)',
     subtitle: 'Products mein jod di jayegi',
-    subtitleColor: colors.textSecondary,
+    subtitleColor: 'textSecondary',
   },
   {
     id: 'laung',
     title: 'Laung',
     subtitle: 'Rs 900 / kg',
-    subtitleColor: colors.textCaption,
+    subtitleColor: 'textCaption',
   },
   {
     id: 'zeera',
     title: 'Zeera',
     subtitle: 'Rs 800 / kg',
-    subtitleColor: colors.textCaption,
+    subtitleColor: 'textCaption',
   },
 ];
 
 export default function ItemEditScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [selected, setSelected] = useState<OptionId>('create');
 
   return (
@@ -103,7 +106,7 @@ export default function ItemEditScreen() {
                 >
                   <View style={styles.optionDetails}>
                     <Text style={styles.optionTitle}>{option.title}</Text>
-                    <Text style={[styles.optionSubtitle, { color: option.subtitleColor }]}>
+                    <Text style={[styles.optionSubtitle, { color: colors[option.subtitleColor] }]}>
                       {option.subtitle}
                     </Text>
                   </View>
@@ -157,15 +160,10 @@ export default function ItemEditScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    backgroundColor: colors.scrim,
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-
+const useStyles = makeStyles((colors, shadows) => ({
+  overlay: { backgroundColor: colors.scrim, flex: 1, justifyContent: 'flex-end' },
   sheet: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderTopLeftRadius: radii.sheet,
     borderTopRightRadius: radii.sheet,
     gap: spacing.lg,
@@ -174,35 +172,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
   },
-
-  handle: {
-    alignSelf: 'center',
-    backgroundColor: colors.borderInput,
-    borderRadius: 3,
-    height: 5,
-    width: 44,
-  },
-
-  titleBlock: {
-    gap: 4,
-  },
-
-  title: {
-    color: colors.ink,
-    fontFamily: fonts.heading,
-    fontSize: fontSizes.heading,
-    fontWeight: fontWeights.bold,
-  },
-
-  subtitle: {
-    color: colors.textSecondary,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.small,
-  },
-
+  handle: { alignSelf: 'center', backgroundColor: colors.borderInput, borderRadius: 3, height: 5, width: 44 },
+  titleBlock: { gap: 4 },
+  title: { color: colors.ink, fontFamily: fonts.heading, fontSize: fontSizes.heading, fontWeight: fontWeights.bold },
+  subtitle: { color: colors.textSecondary, fontFamily: fonts.body, fontSize: fontSizes.small },
   searchRow: {
     alignItems: 'center',
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderColor: colors.violet,
     borderRadius: radii.md,
     borderWidth: 1.5,
@@ -211,22 +187,11 @@ const styles = StyleSheet.create({
     height: 50,
     paddingHorizontal: spacing.md + 2,
   },
-
-  searchInput: {
-    color: colors.ink,
-    flex: 1,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.bodyLarge,
-    padding: 0,
-  },
-
-  optionList: {
-    gap: spacing.sm,
-  },
-
+  searchInput: { color: colors.ink, flex: 1, fontFamily: fonts.body, fontSize: fontSizes.bodyLarge, padding: 0 },
+  optionList: { gap: spacing.sm },
   optionCard: {
     alignItems: 'center',
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderColor: colors.borderCard,
     borderRadius: radii.md,
     borderWidth: 1,
@@ -235,40 +200,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md + 2,
     paddingVertical: spacing.md,
   },
-
-  optionCardSelected: {
-    backgroundColor: colors.violetTint,
-    borderColor: colors.violet,
-    borderWidth: 2,
-  },
-
-  optionDetails: {
-    flex: 1,
-    gap: 2,
-  },
-
+  optionCardSelected: { backgroundColor: colors.violetTint, borderColor: colors.violet, borderWidth: 2 },
+  optionDetails: { flex: 1, gap: 2 },
   optionTitle: {
     color: colors.ink,
     fontFamily: fonts.body,
     fontSize: fontSizes.bodyLarge,
     fontWeight: fontWeights.semibold,
   },
-
-  optionSubtitle: {
-    fontFamily: fonts.body,
-    fontSize: fontSizes.caption,
-  },
-
-  inputsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-
-  inputColumn: {
-    flex: 1,
-    gap: 6,
-  },
-
+  optionSubtitle: { fontFamily: fonts.body, fontSize: fontSizes.caption },
+  inputsRow: { flexDirection: 'row', gap: 10 },
+  inputColumn: { flex: 1, gap: 6 },
   inputLabel: {
     color: colors.textSecondary,
     fontFamily: fonts.body,
@@ -286,16 +228,10 @@ const styles = StyleSheet.create({
     height: 50,
     paddingHorizontal: spacing.md + 2,
   },
-
-  buttonsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 'auto',
-  },
-
+  buttonsRow: { flexDirection: 'row', gap: 10, marginTop: 'auto' },
   removeButton: {
     alignItems: 'center',
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderColor: colors.borderInput,
     borderRadius: radii.md,
     borderWidth: 1.5,
@@ -321,13 +257,10 @@ const styles = StyleSheet.create({
   },
 
   saveLabel: {
-    color: colors.white,
+    color: colors.textOnAccent,
     fontFamily: fonts.heading,
     fontSize: fontSizes.bodyLarge,
     fontWeight: fontWeights.semibold,
   },
-
-  pressed: {
-    opacity: 0.85,
-  },
-});
+  pressed: { opacity: 0.85 },
+}));

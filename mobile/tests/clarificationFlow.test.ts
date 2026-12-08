@@ -1,12 +1,8 @@
-import { matchParsedItemToProduct, normalizeName } from '@/shared/utils/productMatcher';
-import {
-  setPendingCartItems,
-  consumePendingCartItems,
-  clearPendingCartItems,
-  type PendingCartItem,
-} from '@/shared/utils/pendingCartBridge';
-import type { ProductRecord } from '@/core/database/repositories/productRepository';
-import { buildPendingItem } from '@/shared/utils/voiceCart';
+import { matchParsedItemToProduct, normalizeName } from '@/domain/productMatcher';
+import type { PendingCartItem } from '@/domain/cart';
+import { useCartStore } from '@/state/cartStore';
+import type { ProductRecord } from '@/data/repositories/productRepository';
+import { buildPendingItem } from '@/domain/voiceCart';
 
 import { makeParsedItem } from './helpers/fixtures';
 
@@ -75,8 +71,8 @@ const mockCatalogue: ProductRecord[] = [
 const parsed = makeParsedItem({ product: 'chawal', qty: 2, unit: 'kg', confidence: 0.95, needs_review: false });
 
 describe('clarification state machine', () => {
-  beforeEach(async () => {
-    await clearPendingCartItems();
+  beforeEach(() => {
+    useCartStore.getState().reset();
   });
 
   it('turn 1: detects the ambiguity between Basmati and Sella and gathers candidates', () => {
@@ -96,14 +92,17 @@ describe('clarification state machine', () => {
     // The originally requested quantity (2 kg) must survive staging to the cart.
     const stagedItem = buildPendingItem(resolved!, parsed);
     expect(stagedItem).not.toBeNull();
-    await setPendingCartItems([stagedItem!]);
+    expect(stagedItem!.quantityMilli).toBe(2000);
+    expect(stagedItem!.pricing).toEqual({ kind: 'per_unit', pricePaisa: 38000, priceUnit: 'kg' });
 
-    const cartItems = await consumePendingCartItems();
+    useCartStore.getState().addPending([stagedItem!]);
+    const cartItems = useCartStore.getState().items;
     expect(cartItems).toHaveLength(1);
     expect(cartItems[0].product.name).toBe('Basmati Chawal');
-    expect(cartItems[0].quantityMilli).toBe(2000);
+    expect(cartItems[0].quantity).toBe('2');
     expect(cartItems[0].unit).toBe('kg');
-    expect(cartItems[0].pricing).toEqual({ kind: 'per_unit', pricePaisa: 38000, priceUnit: 'kg' });
+    expect(cartItems[0].price).toBe('380');
+    expect(cartItems[0].priceUnit).toBe('kg');
   });
 
   it('resolves the other candidate too ("sella wala" -> Sella Chawal)', () => {
@@ -118,37 +117,20 @@ describe('clarification state machine', () => {
     expect(resolvedUnclear).toBeNull();
   });
 
-  it('cleans up the clarification and staged items when the merchant cancels', async () => {
+  it('nothing reaches the cart while a question is open, so cancelling leaves the cart as it was', () => {
     const candidates = matchParsedItemToProduct(parsed, mockCatalogue).candidateProducts;
-    const stagedItem: PendingCartItem = {
-      product: mockCatalogue[0],
-      quantityMilli: 2000,
-      unit: 'kg',
-      pricing: { kind: 'per_unit', pricePaisa: mockCatalogue[0].pricePaisa, priceUnit: 'kg' },
-    };
     let pendingClarificationCandidates: ProductRecord[] | null = [...candidates];
-    await setPendingCartItems([stagedItem]);
 
-    // Merchant cancels:
+    // Merchant cancels before answering: the staged items were never added
     pendingClarificationCandidates = null;
-    await clearPendingCartItems();
-    const consumedAfterCancel = await consumePendingCartItems();
 
     expect(pendingClarificationCandidates).toBeNull();
-    expect(consumedAfterCancel).toHaveLength(0);
+    expect(useCartStore.getState().items).toHaveLength(0);
   });
 
-  it('cannot duplicate staged items when the same speech event arrives twice', async () => {
-    const stagedItem: PendingCartItem = {
-      product: mockCatalogue[0],
-      quantityMilli: 2000,
-      unit: 'kg',
-      pricing: { kind: 'per_unit', pricePaisa: mockCatalogue[0].pricePaisa, priceUnit: 'kg' },
-    };
-    await setPendingCartItems([stagedItem]);
-    const firstConsume = await consumePendingCartItems();
-    const secondConsume = await consumePendingCartItems();
-    expect(firstConsume).toHaveLength(1);
-    expect(secondConsume).toHaveLength(0);
+  it('adding an empty list (a turn with nothing to add) changes nothing', () => {
+    const before = useCartStore.getState();
+    useCartStore.getState().addPending([]);
+    expect(useCartStore.getState()).toBe(before);
   });
 });

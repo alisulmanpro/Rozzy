@@ -1,19 +1,11 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 
 import FormInput from '@/features/shop/components/FormInput';
-import PrimaryButton from '@/shared/components/PrimaryButton';
-import { UNITS, type ProductUnit } from '@/shared/data/products';
-import {
-  colors,
-  fonts,
-  fontSizes,
-  fontWeights,
-  radii,
-  sizes,
-  spacing,
-} from '@/shared/theme';
-import type { CustomItemDraft } from '@/shared/utils/customItem';
+import PrimaryButton from '@/shared/ui/PrimaryButton';
+import { UNITS, type ProductUnit } from '@/domain/catalogue/products';
+import { fontSizes, fontWeights, fonts, makeStyles, radii, sizes, spacing } from '@/shared/theme';
+import type { CustomItemDraft } from '@/domain/customItem';
 
 type CustomItemSheetProps = {
   visible: boolean;
@@ -37,6 +29,7 @@ export default function CustomItemSheet({
   onSubmit,
   onCancel,
 }: CustomItemSheetProps) {
+  const styles = useStyles();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
       <View style={styles.scrim}>
@@ -68,6 +61,7 @@ function CustomItemForm({
   onSubmit,
   onCancel,
 }: CustomItemFormProps) {
+  const styles = useStyles();
   const [name, setName] = useState(initial.name);
   const [rateText, setRateText] = useState(initial.rateText);
   const [unit, setUnit] = useState<ProductUnit>(initial.unit);
@@ -125,7 +119,8 @@ function CustomItemForm({
 
       <View style={styles.actions}>
         <PrimaryButton
-          label={busy ? 'Ban raha hai…' : 'Item banao'}
+          label="Item banao"
+          loading={busy}
           onPress={() => {
             if (!busy) onSubmit({ name, unit, rateText });
           }}
@@ -143,12 +138,8 @@ function CustomItemForm({
   );
 }
 
-const styles = StyleSheet.create({
-  scrim: {
-    backgroundColor: colors.scrim,
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
+const useStyles = makeStyles((colors, shadows) => ({
+  scrim: { backgroundColor: colors.scrim, flex: 1, justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: colors.background,
     borderTopLeftRadius: radii.sheet,
@@ -163,25 +154,17 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.heading,
     fontWeight: fontWeights.semibold,
   },
-  hint: {
-    color: colors.textSecondary,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.small,
-  },
+  hint: { color: colors.textSecondary, fontFamily: fonts.body, fontSize: fontSizes.small },
   unitLabel: {
     color: colors.textSecondary,
     fontFamily: fonts.body,
     fontSize: fontSizes.small,
     fontWeight: fontWeights.medium,
   },
-  unitRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
+  unitRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   unitChip: {
     alignItems: 'center',
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderColor: colors.borderInput,
     borderRadius: radii.pill,
     borderWidth: 1,
@@ -189,37 +172,16 @@ const styles = StyleSheet.create({
     minHeight: sizes.touchTarget,
     paddingHorizontal: spacing.lg,
   },
-  unitChipSelected: {
-    backgroundColor: colors.violet,
-    borderColor: colors.violet,
-  },
-  unitText: {
-    color: colors.ink,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.body,
-  },
-  unitTextSelected: {
-    color: colors.white,
-    fontWeight: fontWeights.semibold,
-  },
-  error: {
-    color: colors.coralDestructive,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.small,
-  },
-  actions: {
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  cancel: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: sizes.touchTarget,
-  },
+  unitChipSelected: { backgroundColor: colors.violet, borderColor: colors.violet },
+  unitText: { color: colors.ink, fontFamily: fonts.body, fontSize: fontSizes.body },
+  unitTextSelected: { color: colors.textOnAccent, fontWeight: fontWeights.semibold },
+  error: { color: colors.dangerText, fontFamily: fonts.body, fontSize: fontSizes.small },
+  actions: { gap: spacing.sm, marginTop: spacing.sm },
+  cancel: { alignItems: 'center', justifyContent: 'center', minHeight: sizes.touchTarget },
   cancelText: {
     color: colors.violetLink,
     fontFamily: fonts.body,
     fontSize: fontSizes.bodyLarge,
     fontWeight: fontWeights.medium,
   },
-});
+}));

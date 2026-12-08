@@ -1,5 +1,5 @@
 /** Old schemas for migration tests, made from the current one by taking out what later versions added. */
-import { INITIAL_SCHEMA_SQL, V4_SQL } from '@/core/database/schema';
+import { INITIAL_SCHEMA_SQL, V4_SQL } from '@/data/db/schema';
 
 /** The schema as it was at v3 (before Task 6). */
 export function schemaAtV3(): string {

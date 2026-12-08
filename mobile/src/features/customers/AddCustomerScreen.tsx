@@ -1,29 +1,16 @@
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { router } from 'expo-router';
 
-import Screen from '@/shared/components/Screen';
-import { createCustomer } from '@/core/database/repositories/customerRepository';
-import {
-  colors,
-  fonts,
-  fontSizes,
-  fontWeights,
-  radii,
-  spacing,
-} from '@/shared/theme';
+import Screen from '@/shared/ui/Screen';
+import { fontSizes, fontWeights, fonts, makeStyles, radii, spacing, useTheme } from '@/shared/theme';
+import { useServices } from '@/data/ServicesProvider';
 
 export default function AddCustomerScreen() {
+  const services = useServices();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
@@ -51,7 +38,7 @@ export default function AddCustomerScreen() {
       setIsSaving(true);
       setError('');
 
-      await createCustomer({
+      await services.customers.create({
         name: name.trim(),
         phone: phone.trim(),
       });
@@ -172,25 +159,10 @@ export default function AddCustomerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-
-  topBar: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-  },
-
-  backButton: {
-    alignItems: 'center',
-    height: 44,
-    justifyContent: 'center',
-    width: 44,
-  },
-
+const useStyles = makeStyles((colors, shadows) => ({
+  flex: { flex: 1 },
+  topBar: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },
+  backButton: { alignItems: 'center', height: 48, justifyContent: 'center', width: 48 },
   title: {
     color: colors.ink,
     flex: 1,
@@ -198,18 +170,8 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.heading,
     fontWeight: fontWeights.bold,
   },
-
-  form: {
-    gap: 18,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xl,
-  },
-
-  field: {
-    gap: spacing.sm,
-  },
-
+  form: { gap: 18, paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.xl },
+  field: { gap: spacing.sm },
   label: {
     color: colors.textSecondary,
     fontFamily: fonts.body,
@@ -218,7 +180,7 @@ const styles = StyleSheet.create({
   },
 
   input: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderColor: colors.borderInput,
     borderRadius: radii.md,
     borderWidth: 1,
@@ -228,29 +190,12 @@ const styles = StyleSheet.create({
     height: 54,
     paddingHorizontal: spacing.lg,
   },
-
-  helper: {
-    color: colors.textCaption,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.caption,
-  },
-
-  error: {
-    color: '#DC2626',
-    fontFamily: fonts.body,
-    fontSize: fontSizes.small,
-  },
-
-  buttonsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xl,
-  },
-
+  helper: { color: colors.textCaption, fontFamily: fonts.body, fontSize: fontSizes.caption },
+  error: { color: colors.danger, fontFamily: fonts.body, fontSize: fontSizes.small },
+  buttonsRow: { flexDirection: 'row', gap: 10, paddingHorizontal: spacing.xl, paddingVertical: spacing.xl },
   cancelButton: {
     alignItems: 'center',
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderColor: colors.borderInput,
     borderRadius: radii.md,
     borderWidth: 1.5,
@@ -276,13 +221,10 @@ const styles = StyleSheet.create({
   },
 
   saveLabel: {
-    color: colors.white,
+    color: colors.textOnAccent,
     fontFamily: fonts.heading,
     fontSize: fontSizes.input,
     fontWeight: fontWeights.semibold,
   },
-
-  pressed: {
-    opacity: 0.85,
-  },
-});
+  pressed: { opacity: 0.85 },
+}));

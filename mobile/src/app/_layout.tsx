@@ -1,14 +1,10 @@
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
 import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { NotoNastaliqUrdu_400Regular } from '@expo-google-fonts/noto-nastaliq-urdu/400Regular';
 import { Poppins_500Medium } from '@expo-google-fonts/poppins/500Medium';
 import { Poppins_600SemiBold } from '@expo-google-fonts/poppins/600SemiBold';
 import { Poppins_700Bold } from '@expo-google-fonts/poppins/700Bold';
@@ -16,10 +12,27 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
-import { getDatabase } from '@/core/database/database';
-import { colors, fonts } from '@/shared/theme';
+import { ServicesProvider, useServices } from '@/data/ServicesProvider';
+import { ErrorBoundary, OfflineBanner } from '@/shared/ui';
+import { fonts, makeStyles, ThemeProvider, useTheme } from '@/shared/theme';
 
+/** Root: theme (light/dark from the phone), services (DI), crash guard, fonts, database. */
 export default function RootLayout() {
+  return (
+    <ThemeProvider>
+      <ServicesProvider>
+        <ErrorBoundary>
+          <AppShell />
+        </ErrorBoundary>
+      </ServicesProvider>
+    </ThemeProvider>
+  );
+}
+
+function AppShell() {
+  const styles = useStyles();
+  const { colors, scheme } = useTheme();
+  const { database } = useServices();
   const [loaded, fontError] = useFonts([
     {
       fontFamily: 'Poppins',
@@ -37,6 +50,10 @@ export default function RootLayout() {
         { path: Inter_600SemiBold, weight: 600 },
       ],
     },
+    {
+      fontFamily: fonts.urdu,
+      fontDefinitions: [{ path: NotoNastaliqUrdu_400Regular, weight: 400 }],
+    },
   ]);
 
   const [databaseReady, setDatabaseReady] = useState(false);
@@ -44,51 +61,29 @@ export default function RootLayout() {
 
   useEffect(() => {
     let mounted = true;
-
-    getDatabase()
-      .then(() => {
-        if (mounted) {
-          setDatabaseReady(true);
-        }
-      })
+    database
+      .open()
+      .then(() => mounted && setDatabaseReady(true))
       .catch((error: unknown) => {
-        if (mounted) {
-          setDatabaseError(
-            error instanceof Error
-              ? error.message
-              : 'Unable to initialize local database.',
-          );
-        }
+        if (mounted) setDatabaseError(error instanceof Error ? error.message : 'Unable to initialize local database.');
       });
-
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [database]);
 
-  if (fontError) {
+  if (fontError || databaseError) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.errorTitle}>Unable to load fonts</Text>
-        <Text style={styles.errorMessage}>
-          {fontError.message}
-        </Text>
-      </View>
-    );
-  }
-
-  if (databaseError) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.errorTitle}>Database initialization failed</Text>
-        <Text style={styles.errorMessage}>{databaseError}</Text>
+      <View style={styles.center} accessibilityRole="alert">
+        <Text style={styles.errorTitle}>{fontError ? 'Fonts load nahi ho sake' : 'Database shuru nahi ho saka'}</Text>
+        <Text style={styles.errorMessage}>{fontError?.message ?? databaseError}</Text>
       </View>
     );
   }
 
   if (!loaded || !databaseReady) {
     return (
-      <View style={styles.center}>
+      <View style={styles.center} accessible accessibilityLabel="Rozzy tayyar ho raha hai">
         <ActivityIndicator size="large" color={colors.violet} />
         <Text style={styles.loadingText}>Preparing ROZZY...</Text>
       </View>
@@ -97,8 +92,9 @@ export default function RootLayout() {
 
   return (
     <>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }}>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <OfflineBanner />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="shop-setup" />
         <Stack.Screen name="(tabs)" />
@@ -108,33 +104,15 @@ export default function RootLayout() {
         <Stack.Screen name="voice" options={{ presentation: 'modal' }} />
         <Stack.Screen name="add-product" options={{ presentation: 'card' }} />
         <Stack.Screen name="customers" />
+        <Stack.Screen name="dev/gallery" />
       </Stack>
     </>
   );
 }
 
-const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: colors.white,
-  },
-  loadingText: {
-    marginTop: 12,
-    color: colors.textCaption,
-    fontFamily: fonts.body,
-  },
-  errorTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: colors.ink,
-    textAlign: 'center',
-  },
-  errorMessage: {
-    marginTop: 10,
-    color: colors.textCaption,
-    textAlign: 'center',
-  },
-});
+const useStyles = makeStyles((colors) => ({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.background },
+  loadingText: { marginTop: 12, color: colors.textCaption, fontFamily: fonts.body },
+  errorTitle: { fontSize: 18, fontWeight: '600', color: colors.ink, textAlign: 'center' },
+  errorMessage: { marginTop: 10, color: colors.textCaption, textAlign: 'center' },
+}));

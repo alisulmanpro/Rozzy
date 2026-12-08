@@ -1,72 +1,42 @@
 import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, Image, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 
-import Card from '@/shared/components/Card';
-import Screen from '@/shared/components/Screen';
-import SegmentedControl from '@/shared/components/SegmentedControl';
-import {
-  endSession,
-  getActiveShop,
-  updateShopLanguage,
-  type Shop,
-} from '@/core/database/repositories/shopRepository';
-import {
-  getApiUrl,
-  setApiUrl,
-  testApiConnection,
-  DEFAULT_API_URL,
-} from '@/api';
-import {
-  colors,
-  fonts,
-  fontSizes,
-  fontWeights,
-  radii,
-  spacing,
-} from '@/shared/theme';
+import { Button, Card, Screen, SegmentedControl } from '@/shared/ui';
+import { fontSizes, fontWeights, fonts, makeStyles, radii, spacing, useTheme } from '@/shared/theme';
+import { useServices } from '@/data/ServicesProvider';
+import { useSessionActions } from '@/state/useSessionActions';
+import type { Shop } from '@/domain/records';
+
+import DeveloperCard from './components/DeveloperCard';
+import ServerCard from './components/ServerCard';
 
 const logoSource = require('../../../assets/rozzy-logo.png');
 
 export default function SettingsScreen() {
+  const services = useServices();
+  const session = useSessionActions();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [shop, setShop] = useState<Shop | null>(null);
   const [language, setLanguage] = useState('Roman Urdu');
-  const [serverAddress, setServerAddress] = useState(DEFAULT_API_URL);
-  const [serverStatusMessage, setServerStatusMessage] = useState<string | null>(null);
-  const [isSavingServer, setIsSavingServer] = useState(false);
-  const [isTestingServer, setIsTestingServer] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   const loadSettings = useCallback(async () => {
     try {
       setIsLoading(true);
-      const [activeShop, currentUrl] = await Promise.all([
-        getActiveShop(),
-        getApiUrl(),
-      ]);
+      const activeShop = await services.shops.getActive();
 
       if (activeShop) {
         setShop(activeShop);
         setLanguage(activeShop.language || 'Roman Urdu');
       }
-
-      setServerAddress(currentUrl);
     } catch (error) {
       console.error('Settings load error:', error);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [services]);
 
   useFocusEffect(
     useCallback(() => {
@@ -78,52 +48,10 @@ export default function SettingsScreen() {
     setLanguage(newLang);
     if (shop) {
       try {
-        await updateShopLanguage(shop.id, newLang);
+        await services.shops.updateLanguage(shop.id, newLang);
       } catch (err) {
         console.error('Language update error:', err);
       }
-    }
-  };
-
-  const handleSaveServerAddress = async () => {
-    if (isSavingServer || isTestingServer) return;
-    setServerStatusMessage(null);
-
-    try {
-      setIsSavingServer(true);
-      const saved = await setApiUrl(serverAddress);
-      setServerAddress(saved);
-      setServerStatusMessage('Server address kamiyabi se save ho gaya.');
-      setTimeout(() => setServerStatusMessage(null), 3500);
-    } catch (err) {
-      setServerStatusMessage(
-        err instanceof Error ? err.message : 'Server address save nahi ho saka.',
-      );
-    } finally {
-      setIsSavingServer(false);
-    }
-  };
-
-  const handleTestServerConnection = async () => {
-    if (isTestingServer || isSavingServer) return;
-    setServerStatusMessage(null);
-
-    try {
-      setIsTestingServer(true);
-      const res = await testApiConnection(serverAddress);
-      if (res.ok) {
-        setServerStatusMessage(
-          `Rabta kamiyab! Model: ${res.model ?? 'rozzy_nlu_v3.joblib'} (Status: ${res.status})`,
-        );
-      } else {
-        setServerStatusMessage(`Rabta fail: ${res.error}`);
-      }
-    } catch (err) {
-      setServerStatusMessage(
-        err instanceof Error ? err.message : 'Server se rabta nahi ho saka.',
-      );
-    } finally {
-      setIsTestingServer(false);
     }
   };
 
@@ -138,7 +66,7 @@ export default function SettingsScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              await endSession();
+              await session.logout();
               router.replace('/login');
             } catch (err) {
               console.error('Logout error:', err);
@@ -196,90 +124,7 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
-        <Card style={styles.settingsCard}>
-          <View style={styles.serverHeaderRow}>
-            <Text style={styles.cardLabel}>Backend server address (FastAPI / NLU)</Text>
-            <Text style={styles.defaultPill}>port 8000</Text>
-          </View>
-          <TextInput
-            style={styles.serverInput}
-            value={serverAddress}
-            onChangeText={(val) => {
-              setServerAddress(val);
-              setServerStatusMessage(null);
-            }}
-            placeholder="http://192.168.1.5:8000"
-            placeholderTextColor={colors.textCaption}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <View style={styles.serverActionRow}>
-            <Pressable
-              onPress={() => void handleSaveServerAddress()}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.saveServerButton,
-                pressed && styles.pressed,
-                (isSavingServer || isTestingServer) && styles.disabledButton,
-              ]}
-              disabled={isSavingServer || isTestingServer}
-            >
-              {isSavingServer ? (
-                <ActivityIndicator size="small" color={colors.white} />
-              ) : (
-                <Text style={styles.saveServerLabel}>Address Save Karein</Text>
-              )}
-            </Pressable>
-
-            <Pressable
-              onPress={() => void handleTestServerConnection()}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.testServerButton,
-                pressed && styles.pressed,
-                (isTestingServer || isSavingServer) && styles.disabledButton,
-              ]}
-              disabled={isSavingServer || isTestingServer}
-            >
-              {isTestingServer ? (
-                <ActivityIndicator size="small" color={colors.violetDeep} />
-              ) : (
-                <Text style={styles.testServerLabel}>Rabta Check Karein</Text>
-              )}
-            </Pressable>
-
-            {serverAddress !== DEFAULT_API_URL && (
-              <Pressable
-                onPress={() => {
-                  setServerAddress(DEFAULT_API_URL);
-                  void setApiUrl(DEFAULT_API_URL);
-                  setServerStatusMessage('Default emulator address set.');
-                }}
-                accessibilityRole="button"
-                style={styles.resetButton}
-              >
-                <Text style={styles.resetLabel}>Reset Default</Text>
-              </Pressable>
-            )}
-          </View>
-          {serverStatusMessage ? (
-            <Text
-              style={[
-                styles.serverFeedback,
-                serverStatusMessage.includes('kamiyab') ||
-                serverStatusMessage.includes('Default')
-                  ? styles.serverFeedbackSuccess
-                  : styles.serverFeedbackError,
-              ]}
-            >
-              {serverStatusMessage}
-            </Text>
-          ) : (
-            <Text style={styles.serverHint}>
-              Phone se connect karne ke liye PC ka LAN IP enter karein (e.g. http://192.168.1.5:8000).
-            </Text>
-          )}
-        </Card>
+        <ServerCard />
 
         <Card style={[styles.settingsCard, styles.rowCard]}>
           <View style={styles.backupDetails}>
@@ -289,13 +134,9 @@ export default function SettingsScreen() {
           <Text style={styles.backupPill}>Offline first</Text>
         </Card>
 
-        <Pressable
-          onPress={handleLogout}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.logoutButton, pressed && styles.pressed]}
-        >
-          <Text style={styles.logoutLabel}>Logout</Text>
-        </Pressable>
+        <Button label="Logout" variant="secondary" onPress={handleLogout} />
+
+        {__DEV__ ? <DeveloperCard /> : null}
 
         <Text style={styles.version}>Rozzy v0.1.0 · Dukan ka smart saathi</Text>
       </ScrollView>
@@ -303,21 +144,9 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    gap: 14,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xxl,
-  },
-
-  title: {
-    color: colors.ink,
-    fontFamily: fonts.heading,
-    fontSize: fontSizes.title,
-    fontWeight: fontWeights.bold,
-  },
-
+const useStyles = makeStyles((colors, shadows) => ({
+  content: { gap: 14, paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xxl },
+  title: { color: colors.ink, fontFamily: fonts.heading, fontSize: fontSizes.title, fontWeight: fontWeights.bold },
   profileCard: {
     alignItems: 'center',
     borderRadius: radii.xl,
@@ -325,55 +154,24 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: spacing.md + 2,
   },
-
-  profileLogo: {
-    borderRadius: radii.sm,
-    height: 48,
-    width: 48,
-  },
-
-  profileDetails: {
-    flex: 1,
-    gap: 2,
-  },
-
+  profileLogo: { borderRadius: radii.sm, height: 48, width: 48 },
+  profileDetails: { flex: 1, gap: 2 },
   profileName: {
     color: colors.ink,
     fontFamily: fonts.body,
     fontSize: fontSizes.bodyLarge,
     fontWeight: fontWeights.semibold,
   },
-
-  profileMeta: {
-    color: colors.textCaption,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.caption,
-  },
-
-  settingsCard: {
-    borderRadius: radii.xl,
-    gap: spacing.md + 2,
-    padding: spacing.lg,
-  },
-
-  rowCard: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-
+  profileMeta: { color: colors.textCaption, fontFamily: fonts.body, fontSize: fontSizes.caption },
+  settingsCard: { borderRadius: radii.xl, gap: spacing.md + 2, padding: spacing.lg },
+  rowCard: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   cardLabel: {
     color: colors.textCaption,
     fontFamily: fonts.body,
     fontSize: fontSizes.caption,
     fontWeight: fontWeights.semibold,
   },
-
-  printerDetails: {
-    flex: 1,
-    gap: 3,
-  },
-
+  printerDetails: { flex: 1, gap: 3 },
   printerName: {
     color: colors.ink,
     fontFamily: fonts.body,
@@ -387,135 +185,14 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.caption,
     fontWeight: fontWeights.semibold,
   },
-
-  serverHeaderRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-
-  defaultPill: {
-    backgroundColor: colors.background,
-    borderColor: colors.borderCard,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    color: colors.textCaption,
-    fontFamily: fonts.body,
-    fontSize: 11,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-
-  serverInput: {
-    backgroundColor: colors.background,
-    borderColor: colors.borderInput,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    color: colors.ink,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.body,
-    height: 46,
-    paddingHorizontal: spacing.md + 2,
-  },
-
-  serverActionRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-
-  saveServerButton: {
-    alignItems: 'center',
-    backgroundColor: colors.violet,
-    borderRadius: radii.sm,
-    height: 40,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-  },
-
-  saveServerLabel: {
-    color: colors.white,
-    fontFamily: fonts.heading,
-    fontSize: fontSizes.small,
-    fontWeight: fontWeights.semibold,
-  },
-
-  testServerButton: {
-    alignItems: 'center',
-    backgroundColor: colors.violetTint,
-    borderRadius: radii.sm,
-    height: 40,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-
-  testServerLabel: {
-    color: colors.violetDeep,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.small,
-    fontWeight: fontWeights.semibold,
-  },
-
-  resetButton: {
-    alignItems: 'center',
-    backgroundColor: colors.background,
-    borderColor: colors.borderCard,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    height: 40,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-
-  resetLabel: {
-    color: colors.textSecondary,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.small,
-  },
-
-  disabledButton: {
-    opacity: 0.6,
-  },
-
-  serverFeedback: {
-    fontFamily: fonts.body,
-    fontSize: fontSizes.caption,
-    marginTop: 2,
-  },
-
-  serverFeedbackSuccess: {
-    color: colors.successGreen,
-  },
-
-  serverFeedbackError: {
-    color: colors.coralDestructive,
-  },
-
-  serverHint: {
-    color: colors.textCaption,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.caption - 1,
-    lineHeight: 16,
-  },
-
-  backupDetails: {
-    flex: 1,
-    gap: 3,
-  },
-
+  backupDetails: { flex: 1, gap: 3 },
   backupTitle: {
     color: colors.ink,
     fontFamily: fonts.body,
     fontSize: fontSizes.bodyLarge,
     fontWeight: fontWeights.semibold,
   },
-
-  backupMeta: {
-    color: colors.textCaption,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.caption,
-  },
-
+  backupMeta: { color: colors.textCaption, fontFamily: fonts.body, fontSize: fontSizes.caption },
   backupPill: {
     backgroundColor: colors.violetTint,
     borderRadius: radii.pill,
@@ -527,24 +204,6 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
 
-  logoutButton: {
-    alignItems: 'center',
-    backgroundColor: colors.white,
-    borderColor: colors.coralBorder,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    height: 50,
-    justifyContent: 'center',
-    marginTop: spacing.sm,
-  },
-
-  logoutLabel: {
-    color: colors.coralDestructive,
-    fontFamily: fonts.heading,
-    fontSize: fontSizes.body,
-    fontWeight: fontWeights.semibold,
-  },
-
   version: {
     color: colors.textCaption,
     fontFamily: fonts.body,
@@ -552,8 +211,4 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     textAlign: 'center',
   },
-
-  pressed: {
-    opacity: 0.85,
-  },
-});
+}));
