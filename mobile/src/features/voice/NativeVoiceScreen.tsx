@@ -27,6 +27,7 @@ import { Badge, IconButton } from '@/shared/ui';
 import { fontSizes, fontWeights, fonts, makeStyles, radii, spacing, voicePalette } from '@/shared/theme';
 
 import CustomItemSheet from './components/CustomItemSheet';
+import E2eSentenceBox from './components/E2eSentenceBox';
 import EnergyCore from './components/EnergyCore';
 import VoiceControls from './components/VoiceControls';
 import { useAssistantVoice } from './hooks/useAssistantVoice';
@@ -131,6 +132,8 @@ export default function NativeVoiceScreen() {
             {state.heardRaw ? <Text style={styles.heardRaw}>Phone ne suna: {state.heardRaw}</Text> : null}
           </View>
         </ScrollView>
+
+        {process.env.EXPO_PUBLIC_E2E === '1' ? <E2eSentenceBox onSentence={(s) => void turn.handleSentence(s)} /> : null}
 
         <VoiceControls
           mic={micButton(state)}

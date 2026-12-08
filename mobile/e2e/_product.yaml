@@ -1,0 +1,14 @@
+# Shared steps: add the product Cheeni (Rs 150 per kg, 20 kg in stock).
+appId: com.miansemab.rozzy.dev
+---
+- tapOn: "Products"
+- tapOn: "Nayi cheez add karein"
+- tapOn: "Cheez ka naam"
+- inputText: "Cheeni"
+- tapOn: "Rate, Rs (1 kg ka)"
+- inputText: "150"
+- tapOn: "Stock abhi kitna hai, kg (optional)"
+- inputText: "20"
+- hideKeyboard
+- tapOn: "Save karein"
+- assertVisible: "Cheeni"

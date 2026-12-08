@@ -1,0 +1,73 @@
+name: Deploy (backend)
+
+# Task 20: the API runs on a VPS with docker compose (docs/RELEASE.md).
+#   push to main  -> deploy to STAGING automatically (branch protection makes sure CI passed before merge)
+#   manual run    -> choose staging or production and a git ref (a tag such as v1.2.0)
+#   production    -> waits for approval (Settings > Environments > production > Required reviewers)
+# Secrets per environment: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_PATH (the repo folder on the server).
+# Without them the job stops with a clear message, so nothing breaks before the server exists.
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', 'nlu/**', 'docker-compose.yml', 'ops/**']
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [staging, production]
+        default: staging
+      ref:
+        description: 'Git ref to deploy (tag, branch or commit)'
+        default: main
+      rollback:
+        description: 'Roll back to the previous version instead'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.environment || 'staging' }}
+    env:
+      HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+    steps:
+      - name: Check the server secrets exist
+        run: |
+          for v in HOST DEPLOY_USER DEPLOY_PATH; do
+            [ -n "${!v}" ] || { echo "::warning::Deploy secrets are not set for this environment yet (docs/RELEASE.md). Nothing deployed."; echo "skip=1" >> "$GITHUB_ENV"; break; }
+          done
+
+      - name: Install the SSH key
+        if: env.skip != '1'
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
+
+      - name: Deploy over SSH
+        if: env.skip != '1'
+        env:
+          ROLLBACK: ${{ inputs.rollback }}
+          REF: ${{ inputs.ref || github.sha }}
+        run: |
+          # values come in through environment variables, and the ref must look like a git ref
+          if [ "$ROLLBACK" = "true" ]; then
+            CMD="ops/deploy.sh --rollback"
+          else
+            printf '%s' "$REF" | grep -Eq '^[A-Za-z0-9._/-]+$' || { echo "::error::Bad git ref"; exit 1; }
+            CMD="ops/deploy.sh '$REF'"
+          fi
+          ssh -i ~/.ssh/id_deploy "$DEPLOY_USER@$HOST" "cd '$DEPLOY_PATH' && $CMD"

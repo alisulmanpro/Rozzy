@@ -1,0 +1,19 @@
+# Needs the e2e build (typed-sentence box). The sentence goes: NLU server -> questions -> cart.
+appId: com.miansemab.rozzy.dev
+---
+- runFlow: _shop.yaml
+- runFlow: _product.yaml
+- tapOn: "Home"
+- tapOn: "Naya bill banayein"
+- tapOn: "Bol kar items add karein"
+- tapOn: "E2E sentence"
+- inputText: "do kilo cheeni"
+- hideKeyboard
+- tapOn: "E2E send"
+- assertVisible:
+    text: ".*Cheeni.*"
+    timeout: 15000
+- tapOn: "Likh kar bill banayein"
+- assertVisible: "Bill items (1)"
+- tapOn: "Bill save karein.*"
+- assertVisible: "Receipt"

@@ -166,3 +166,18 @@ def test_same_sentence_is_answered_from_the_cache_and_is_not_shared(client, monk
     assert a == b and len(calls) == 1
     a["items"].clear()                                  # changing a response never changes the cache
     assert client.post("/v1/parse", json={"text": "do kilo ata 40 rupee"}).json()["items"]
+
+
+# ---- Task 20: remote feature flags ----
+def test_config_gives_default_flags(client, monkeypatch):
+    monkeypatch.delenv("ROZZY_FLAGS", raising=False)
+    r = client.get("/v1/config")
+    assert r.status_code == 200
+    assert r.json() == {"flags": {"sync": True, "voice_v2": False}}
+
+
+def test_config_flags_can_be_switched_and_junk_is_ignored(client, monkeypatch):
+    monkeypatch.setenv("ROZZY_FLAGS", '{"sync": false, "voice_v2": "yes", "evil": true}')
+    assert client.get("/v1/config").json() == {"flags": {"sync": False, "voice_v2": False}}
+    monkeypatch.setenv("ROZZY_FLAGS", "not json")
+    assert client.get("/v1/config").json()["flags"]["sync"] is True

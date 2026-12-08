@@ -1,0 +1,10 @@
+appId: com.miansemab.rozzy.dev
+---
+- runFlow: _shop.yaml
+- runFlow: _product.yaml
+- tapOn: "Home"
+- tapOn: "Naya bill banayein"
+- tapOn: "Cheeni bill me add karein"
+- assertVisible: "Bill items (1)"
+- tapOn: "Bill save karein.*"
+- assertVisible: "Receipt"

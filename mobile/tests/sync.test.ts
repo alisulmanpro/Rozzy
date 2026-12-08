@@ -25,7 +25,7 @@ const newPhone = (): Phone => {
   raw.exec(`PRAGMA user_version = ${DATABASE_VERSION};`);
   return { raw, db: createExpoDbAdapter(raw) };
 };
-const use = (p: Phone) => (getDatabase as jest.Mock).mockResolvedValue(p.db);
+const switchTo = (p: Phone) => (getDatabase as jest.Mock).mockResolvedValue(p.db);
 const q = <T,>(p: Phone, sql: string, ...a: unknown[]) => p.raw.prepare(sql).all(...a) as T[];
 const one = <T,>(p: Phone, sql: string, ...a: unknown[]) => q<T>(p, sql, ...a)[0];
 
@@ -36,11 +36,11 @@ let shopId: string;
 let ata: string;
 let customerId: string;
 
-const sync = async (p: Phone) => { use(p); return syncNow(p.db as never, server.api, 't'); };
+const sync = async (p: Phone) => { switchTo(p); return syncNow(p.db as never, server.api, 't'); };
 const stock = (p: Phone, id = ata) => one<{ stock_milli: number }>(p, 'SELECT stock_milli FROM products WHERE id = ?', id).stock_milli;
 // paid in full in cash unless a test says otherwise (udhaar needs a customer)
 const sell = async (p: Phone, kg: number, extra: object = {}) => {
-  use(p);
+  switchTo(p);
   return createBill({ items: [{ productId: ata, quantity: kg, unit: 'kg', unitPrice: 40 }], paidPaisa: kg * 4000, paymentMethod: 'cash', ...extra } as never);
 };
 
@@ -49,13 +49,13 @@ beforeEach(async () => {
   B = newPhone();
   server = createFakeServer();
 
-  use(A);
+  switchTo(A);
   shopId = (await createShop({ name: 'Ali Store' })).id;
   ata = (await createProduct({ name: 'Test Ata', unit: 'kg', pricePaisa: 4000, stockMilli: 50000 })).id;
   customerId = (await createCustomer({ name: 'Ahmed' })).id;
   await startSyncing(A.db as never, { shopId, existingData: true });
 
-  use(B);
+  switchTo(B);
   await adoptSyncedShop({ id: shopId, name: 'Ali Store' });
   await startSyncing(B.db as never, { shopId, existingData: false, deviceCode: 'K3' });
   await sync(A);
@@ -78,7 +78,7 @@ describe('two phones, one shop', () => {
     expect(onB).toMatchObject({ total_paisa: 8000, paid_paisa: 3000, payment_status: 'partial' });
     expect(q(B, 'SELECT * FROM bill_items WHERE bill_id = ?', bill.id)).toHaveLength(1);
     expect(stock(B)).toBe(48000);
-    use(B);
+    switchTo(B);
     expect(await getCustomerBalancePaisa(B.db as never, shopId, customerId)).toBe(5000);
   });
 
@@ -115,7 +115,7 @@ describe('two phones, one shop', () => {
   it('a payment taken on B is added once to the bill on A', async () => {
     const bill = await sell(A, 2, { customerId, paidPaisa: 0, paymentMethod: null });
     await sync(A); await sync(B);
-    use(B);
+    switchTo(B);
     await recordCustomerPayment({ customerId, amountPaisa: 2000 } as never);
     await sync(B); await sync(A); await sync(B);
 
@@ -123,35 +123,35 @@ describe('two phones, one shop', () => {
       expect(one<{ paid_paisa: number; payment_status: string }>(p, 'SELECT paid_paisa, payment_status FROM bills WHERE id = ?', bill.id))
         .toEqual({ paid_paisa: 2000, payment_status: 'partial' });
     }
-    use(A);
+    switchTo(A);
     expect(await getCustomerBalancePaisa(A.db as never, shopId, customerId)).toBe(6000);
   });
 
   it('a bill cancelled on A is cancelled on B too: stock back, udhaar reversed', async () => {
     const bill = await sell(A, 2, { customerId, paidPaisa: 0, paymentMethod: null });
     await sync(A); await sync(B);
-    use(A);
+    switchTo(A);
     await cancelBill(bill.id);
     await sync(A); await sync(B);
 
     expect(one<{ bill_status: string }>(B, 'SELECT bill_status FROM bills WHERE id = ?', bill.id).bill_status).toBe('cancelled');
     expect(stock(B)).toBe(50000);
-    use(B);
+    switchTo(B);
     expect(await getCustomerBalancePaisa(B.db as never, shopId, customerId)).toBe(0);
   });
 
   it('product edits: the later edit wins on both phones, and a sale never hides an edit', async () => {
-    use(A);
+    switchTo(A);
     await updateProduct(ata, { name: 'Test Ata', unit: 'kg', pricePaisa: 4100, stockMilli: 50000 });
     await new Promise((r) => setTimeout(r, 5));
-    use(B);
+    switchTo(B);
     await updateProduct(ata, { name: 'Test Ata', unit: 'kg', pricePaisa: 4200, stockMilli: 50000 });
     await sync(A); await sync(B); await sync(A);
     expect(one<{ price_paisa: number }>(A, 'SELECT price_paisa FROM products WHERE id = ?', ata).price_paisa).toBe(4200);
     expect(one<{ price_paisa: number }>(B, 'SELECT price_paisa FROM products WHERE id = ?', ata).price_paisa).toBe(4200);
 
     // B edits the price, then A sells (which touches updated_at) before A has synced: B's edit must still arrive
-    use(B);
+    switchTo(B);
     await updateProduct(ata, { name: 'Test Ata', unit: 'kg', pricePaisa: 4300, stockMilli: 50000 });
     await sync(B);
     await sell(A, 1);
@@ -162,7 +162,7 @@ describe('two phones, one shop', () => {
   });
 
   it('when sync is off or the pull is being applied, nothing is queued', async () => {
-    use(B);
+    switchTo(B);
     expect(await pendingCount(B.db as never)).toBe(0);            // the pulled data did not echo back
     await stopSyncing(B.db as never);
     await sell(B, 1);
@@ -173,7 +173,7 @@ describe('two phones, one shop', () => {
     await sell(A, 2);
     await sync(A);
     const failing = { ...server.api, pull: async () => { throw new Error('network'); } };
-    use(B);
+    switchTo(B);
     await expect(syncNow(B.db as never, failing as never, 't')).rejects.toThrow('network');
     expect(q(B, 'SELECT id FROM bills')).toHaveLength(0);
     await sync(B);

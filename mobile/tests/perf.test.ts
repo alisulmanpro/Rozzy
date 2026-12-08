@@ -75,3 +75,12 @@ test('products search: % and _ are plain characters', async () => {
 test('products list can be limited', async () => {
   expect(await listProducts('', 30)).toHaveLength(30);
 });
+
+// Task 19: a loose time budget. Far above the real numbers (a few ms) so a slow CI machine
+// does not fail, but a real regression (for example a full table scan per bill) will.
+test('time budget: first bills page under 1 s, product search under 1 s', async () => {
+  const bills = await measure('budget bills', () => listBills('', 30, 0));
+  const products = await measure('budget products', () => listProducts('alias1999'));
+  expect(bills.ms).toBeLessThan(1000);
+  expect(products.ms).toBeLessThan(1000);
+});

@@ -15,8 +15,8 @@ export const STORAGE_KEY_API_URL = 'rozzy:server_address';
 // Android emulator reaches host PC at 10.0.2.2; a real phone needs LAN IP (e.g. http://192.168.1.5:8000)
 export const DEFAULT_API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:8000';
 
-/** Production builds: the address is fixed and must be https (Task 12). */
-export const IS_PRODUCTION = process.env.EXPO_PUBLIC_APP_ENV === 'production';
+/** Task 20: production AND staging are store builds: HTTPS only, and the server address cannot be changed. */
+export const IS_PRODUCTION = ['production', 'staging'].includes(process.env.EXPO_PUBLIC_APP_ENV ?? '');
 
 export let API_URL = DEFAULT_API_URL;
 

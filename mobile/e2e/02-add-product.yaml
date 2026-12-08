@@ -1,0 +1,4 @@
+appId: com.miansemab.rozzy.dev
+---
+- runFlow: _shop.yaml
+- runFlow: _product.yaml

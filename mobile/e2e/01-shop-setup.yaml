@@ -1,0 +1,5 @@
+appId: com.miansemab.rozzy.dev
+---
+- runFlow: _shop.yaml
+- tapOn: "Settings"
+- assertVisible: "E2E Test Store"
