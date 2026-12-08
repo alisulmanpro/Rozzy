@@ -1,6 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 
 import { getDatabase } from '../database';
+import { enqueueWrite, likeContains } from '../writeQueue';
 import { getActiveShop } from './shopRepository';
 
 export type CustomerRecord = {
@@ -102,7 +103,7 @@ export async function createCustomer(
   const id = randomUUID();
   const now = new Date().toISOString();
 
-  await db.runAsync(
+  await enqueueWrite(() => db.runAsync(
     `INSERT INTO customers (
       id, shop_id, name, phone, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?)`,
@@ -112,7 +113,7 @@ export async function createCustomer(
     input.phone?.trim() || null,
     now,
     now,
-  );
+  ));
 
   const customer = await getCustomerById(id);
 
@@ -151,14 +152,14 @@ export async function listCustomers(
     `${CUSTOMER_SELECT}
      WHERE c.shop_id = ?
        AND (
-         c.name LIKE ?
-         OR COALESCE(c.phone, '') LIKE ?
+         c.name LIKE ? ESCAPE '\\'
+         OR COALESCE(c.phone, '') LIKE ? ESCAPE '\\'
        )
      GROUP BY c.id
      ORDER BY c.name COLLATE NOCASE ASC`,
     shopId,
-    `%${normalizedSearch}%`,
-    `%${normalizedSearch}%`,
+    likeContains(normalizedSearch),
+    likeContains(normalizedSearch),
   );
 
   return rows.map(mapCustomer);

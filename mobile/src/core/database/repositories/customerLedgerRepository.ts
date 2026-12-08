@@ -1,6 +1,9 @@
 import { randomUUID } from 'expo-crypto';
 
+import { formatPaisa } from '@/domain/money';
+
 import { getDatabase } from '../database';
+import { writeTransaction } from '../writeQueue';
 import { getActiveShop } from './shopRepository';
 
 export type PaymentMethod = 'cash' | 'bank' | 'other';
@@ -103,7 +106,15 @@ export async function recordCustomerPayment(
   const entryId = randomUUID();
   const now = new Date().toISOString();
 
-  await db.withTransactionAsync(async () => {
+  await writeTransaction(db, async () => {
+    const balance = await getCustomerBalancePaisa(db, shop.id, customerId);
+
+    if (amountPaisa > balance) {
+      throw new Error(
+        `${customer.name} ka baqi sirf ${formatPaisa(balance)} hai. Is se zyada payment nahi li ja sakti.`,
+      );
+    }
+
     await db.runAsync(
       `INSERT INTO customer_ledger (
         id, shop_id, customer_id, bill_id, entry_type, direction,
@@ -117,6 +128,15 @@ export async function recordCustomerPayment(
       notes?.trim() || null,
       now,
     );
+
+    await allocatePaymentToBills(db, {
+      shopId: shop.id,
+      customerId,
+      ledgerEntryId: entryId,
+      amountPaisa,
+      paymentMethod,
+      now,
+    });
   });
 
   const entry = await db.getFirstAsync<CustomerLedgerEntry>(
@@ -142,4 +162,87 @@ export async function recordCustomerPayment(
   }
 
   return entry;
+}
+
+type LedgerDb = Awaited<ReturnType<typeof getDatabase>>;
+
+/** What the customer owes: udhaar (debit) minus payments and reversals (credit). */
+export async function getCustomerBalancePaisa(
+  db: LedgerDb,
+  shopId: string,
+  customerId: string,
+): Promise<number> {
+  const row = await db.getFirstAsync<{ balance: number }>(
+    `SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_paisa ELSE -amount_paisa END), 0) AS balance
+     FROM customer_ledger
+     WHERE shop_id = ? AND customer_id = ?`,
+    shopId,
+    customerId,
+  );
+
+  return row?.balance ?? 0;
+}
+
+/**
+ * B15, one rule: a payment pays the customer's oldest open bills first.
+ * Each bill's paid amount and status (udhaar -> partial -> paid) follow, and
+ * bill_payments records which payment paid which bill. So the sum of the open
+ * bills always equals the ledger balance.
+ */
+async function allocatePaymentToBills(
+  db: LedgerDb,
+  args: {
+    shopId: string;
+    customerId: string;
+    ledgerEntryId: string;
+    amountPaisa: number;
+    paymentMethod: PaymentMethod;
+    now: string;
+  },
+): Promise<void> {
+  let left = args.amountPaisa;
+
+  const openBills = await db.getAllAsync<{ id: string; total_paisa: number; paid_paisa: number }>(
+    `SELECT id, total_paisa, paid_paisa
+     FROM bills
+     WHERE shop_id = ? AND customer_id = ?
+       AND bill_status = 'finalized'
+       AND paid_paisa < total_paisa
+     ORDER BY created_at ASC, rowid ASC`,
+    args.shopId,
+    args.customerId,
+  );
+
+  for (const bill of openBills) {
+    if (left <= 0) break;
+
+    const pay = Math.min(left, bill.total_paisa - bill.paid_paisa);
+    const paid = bill.paid_paisa + pay;
+    const status = paid === bill.total_paisa ? 'paid' : 'partial';
+
+    await db.runAsync(
+      `UPDATE bills
+       SET paid_paisa = ?, payment_status = ?, payment_method = COALESCE(payment_method, ?), updated_at = ?
+       WHERE id = ? AND shop_id = ?`,
+      paid,
+      status,
+      args.paymentMethod,
+      args.now,
+      bill.id,
+      args.shopId,
+    );
+
+    await db.runAsync(
+      `INSERT INTO bill_payments (id, shop_id, bill_id, ledger_entry_id, amount_paisa, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      randomUUID(),
+      args.shopId,
+      bill.id,
+      args.ledgerEntryId,
+      pay,
+      args.now,
+    );
+
+    left -= pay;
+  }
 }

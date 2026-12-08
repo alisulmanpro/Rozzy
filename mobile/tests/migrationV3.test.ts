@@ -3,11 +3,12 @@
  * Runs the real migration code on a populated v2 database.
  */
 import { migrateDatabase } from '@/core/database/migrations';
-import { INITIAL_SCHEMA_SQL } from '@/core/database/schema';
+import { DATABASE_VERSION } from '@/core/database/schema';
 
+import { schemaAtV3 } from './helpers/schemas';
 import { createExpoDbAdapter, openMemoryDb } from './helpers/sqlite';
 
-// The v2 schema is the current schema with the three REAL-quantity tables written the old way.
+// The v2 schema is the v3 schema with the three REAL-quantity tables written the old way.
 function buildV2Schema(): string {
   const replacements: [string, string][] = [
     [
@@ -28,7 +29,7 @@ function buildV2Schema(): string {
     ],
   ];
 
-  let sql = INITIAL_SCHEMA_SQL;
+  let sql = schemaAtV3();
   for (const [from, to] of replacements) {
     if (!sql.includes(from)) {
       throw new Error(`Test setup: schema text not found: ${from}`);
@@ -78,7 +79,7 @@ describe('migration v2 -> v3', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await migrateDatabase(createExpoDbAdapter(rawDb) as any);
 
-    expect((rawDb.prepare('PRAGMA user_version;').get() as { user_version: number }).user_version).toBe(3);
+    expect((rawDb.prepare('PRAGMA user_version;').get() as { user_version: number }).user_version).toBe(DATABASE_VERSION);
     expect((rawDb.prepare('PRAGMA foreign_keys;').get() as { foreign_keys: number }).foreign_keys).toBe(1);
     expect(rawDb.prepare('PRAGMA foreign_key_check;').all()).toHaveLength(0);
 
@@ -199,7 +200,7 @@ describe('migration v2 -> v3', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await migrateDatabase(createExpoDbAdapter(rawDb) as any);
 
-    expect((rawDb.prepare('PRAGMA user_version;').get() as { user_version: number }).user_version).toBe(3);
+    expect((rawDb.prepare('PRAGMA user_version;').get() as { user_version: number }).user_version).toBe(DATABASE_VERSION);
     const columns = (rawDb.prepare('PRAGMA table_info(products)').all() as { name: string }[]).map((c) => c.name);
     expect(columns).toContain('stock_milli');
     expect(columns).not.toContain('stock_quantity');

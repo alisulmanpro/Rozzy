@@ -78,6 +78,22 @@ const V1_SCHEMA_SQL = `
     FOREIGN KEY (bill_id, shop_id) REFERENCES bills(id, shop_id) ON DELETE CASCADE,
     FOREIGN KEY (product_id, shop_id) REFERENCES products(id, shop_id) ON DELETE RESTRICT
   );
+
+  CREATE TABLE customer_ledger (
+    id TEXT PRIMARY KEY NOT NULL,
+    shop_id TEXT NOT NULL,
+    customer_id TEXT NOT NULL,
+    bill_id TEXT,
+    entry_type TEXT NOT NULL CHECK (entry_type IN ('bill_udhaar', 'payment_received', 'adjustment')),
+    direction TEXT NOT NULL CHECK (direction IN ('debit', 'credit')),
+    amount_paisa INTEGER NOT NULL CHECK (amount_paisa > 0),
+    payment_method TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE,
+    FOREIGN KEY (customer_id, shop_id) REFERENCES customers(id, shop_id),
+    FOREIGN KEY (bill_id, shop_id) REFERENCES bills(id, shop_id)
+  );
 `;
 
 describe('database schema, migration and negative stock', () => {
@@ -89,7 +105,7 @@ describe('database schema, migration and negative stock', () => {
     rawDb.exec(`PRAGMA user_version = ${DATABASE_VERSION};`);
 
     const version = rawDb.prepare('PRAGMA user_version;').get() as { user_version: number };
-    expect(version.user_version).toBe(3);
+    expect(version.user_version).toBe(4);
 
     // stock_movements table exists
     const stockMovementsTable = rawDb
@@ -149,7 +165,7 @@ describe('database schema, migration and negative stock', () => {
 
     const newVersion = rawDb.prepare('PRAGMA user_version;').get() as { user_version: number };
     expect(newVersion.user_version).toBe(DATABASE_VERSION);
-    expect(newVersion.user_version).toBe(3);
+    expect(newVersion.user_version).toBe(4);
 
     // Foreign key enforcement is back ON after migration
     const fkStatus = rawDb.prepare('PRAGMA foreign_keys;').get() as { foreign_keys: number };

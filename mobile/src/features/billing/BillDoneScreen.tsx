@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -13,6 +14,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import Screen from '@/shared/components/Screen';
 import {
+  cancelBill,
   getBillById,
   type BillRecord,
 } from '@/core/database/repositories/billRepository';
@@ -76,6 +78,7 @@ export default function BillDoneScreen() {
   const [customer, setCustomer] = useState<CustomerRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -144,6 +147,41 @@ export default function BillDoneScreen() {
   }
 
   const remainingPaisa = Math.max(0, bill.total_paisa - bill.paid_paisa);
+  const isCancelled = bill.bill_status === 'cancelled';
+
+  // D4: cancel = stock back, open udhaar reversed, bill kept as "cancelled". Asks first.
+  const askCancel = () => {
+    if (cancelling) return;
+
+    Alert.alert(
+      `Bill #${bill.bill_number} cancel karein?`,
+      'Saman ka stock wapas ho jayega aur is bill ka udhaar customer ke khate se hat jayega. Yeh wapas nahi hota.',
+      [
+        { text: 'Nahi', style: 'cancel' },
+        {
+          text: 'Haan, cancel karein',
+          style: 'destructive',
+          onPress: async () => {
+            setCancelling(true);
+            try {
+              const result = await cancelBill(bill.id);
+              setBill(result.bill);
+              Alert.alert(
+                'Bill cancel ho gaya',
+                result.refundPaisa > 0
+                  ? `Customer ko ${formatPaisa(result.refundPaisa)} wapas karein.`
+                  : 'Stock wapas aa gaya.',
+              );
+            } catch (err) {
+              Alert.alert('Cancel nahi hua', err instanceof Error ? err.message : 'Dobara try karein.');
+            } finally {
+              setCancelling(false);
+            }
+          },
+        },
+      ],
+    );
+  };
 
   return (
     <Screen>
@@ -169,7 +207,7 @@ export default function BillDoneScreen() {
 
           <View style={styles.receiptHeader}>
             <Image source={logoSource} style={styles.headerLogo} />
-            <Text style={styles.receiptTitle}>Bill Tayyar Hai</Text>
+            <Text style={styles.receiptTitle}>{isCancelled ? 'Bill Cancel Hua' : 'Bill Tayyar Hai'}</Text>
             <Text style={styles.receiptMeta}>
               BILL #: {bill.bill_number}
             </Text>
@@ -182,7 +220,9 @@ export default function BillDoneScreen() {
             <Text style={styles.totalAmount}>{formatPaisa(bill.total_paisa)}</Text>
             <Text style={styles.totalLabel}>Kul Raqam</Text>
             <Text style={styles.statusText}>
-              {bill.payment_status === 'paid'
+              {isCancelled
+                ? 'Cancelled'
+                : bill.payment_status === 'paid'
                 ? 'Paid'
                 : bill.payment_status === 'partial'
                   ? 'Partially Paid'
@@ -268,6 +308,17 @@ export default function BillDoneScreen() {
       </ScrollView>
 
       <View style={styles.bottomBar}>
+        {!isCancelled ? (
+          <Pressable
+            onPress={askCancel}
+            disabled={cancelling}
+            accessibilityRole="button"
+            accessibilityLabel={`Bill ${bill.bill_number} cancel karein`}
+            style={({ pressed }) => [styles.cancelBillButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.cancelBillLabel}>{cancelling ? 'Cancel ho raha hai...' : 'Bill cancel karein'}</Text>
+          </Pressable>
+        ) : null}
         <Pressable
           onPress={() => router.replace('/bill')}
           style={({ pressed }) => [styles.newBillButton, pressed && styles.pressed]}
@@ -507,6 +558,18 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
+  },
+  cancelBillButton: {
+    alignItems: 'center',
+    height: 48,
+    justifyContent: 'center',
+    marginBottom: spacing.sm,
+  },
+  cancelBillLabel: {
+    color: colors.orangeText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
+    fontWeight: fontWeights.semibold,
   },
   newBillButton: {
     alignItems: 'center',

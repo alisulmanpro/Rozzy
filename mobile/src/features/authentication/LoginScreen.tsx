@@ -10,6 +10,7 @@ import {
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { startSession } from '@/core/database/repositories/shopRepository';
 import { colors, fonts, fontSizes, radii } from '@/shared/theme';
 import PrimaryButton from '@/shared/components/PrimaryButton';
 
@@ -28,13 +29,20 @@ export default function LoginScreen() {
     setOtpStep(true);
   };
 
-  const verifyCode = () => {
+  const verifyCode = async () => {
     if (!/^\d{6}$/.test(otp)) {
       setError('6 digit OTP enter karein.');
       return;
     }
     setError('');
-    router.replace('/shop-setup');
+
+    try {
+      // B16: login opens the shop that is already on this phone, never a new empty one
+      const shop = await startSession();
+      router.replace(shop ? '/home' : '/shop-setup');
+    } catch {
+      setError('Dukaan ka data load nahi ho saka. Dobara try karein.');
+    }
   };
 
   return (
@@ -98,7 +106,7 @@ export default function LoginScreen() {
                 style={styles.otpInput}
               />
 
-              <PrimaryButton label="Verify karein" onPress={verifyCode} />
+              <PrimaryButton label="Verify karein" onPress={() => void verifyCode()} />
 
               <Text style={styles.backText} onPress={() => {
                 setOtpStep(false);

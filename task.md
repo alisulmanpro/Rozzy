@@ -108,15 +108,15 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 
 ## Progress
 
-**Complete: 4 / 20**
+**Complete: 5 / 20**
 
 **Phase A — Pehle bugs aur safety net**
 - [x] Task 1/20 — Safety net: real tests, CI, safai
 - [x] Task 2/20 — Paisa aur unit ka hisaab bilkul sahi
 - [x] Task 3/20 — Product list ek jagah, galat match band
 - [x] Task 4/20 — Awaaz se text: voice input theek karo
-- [ ] Task 5/20 — NLU model asli bolne ke andaaz par
-- [ ] Task 6/20 — Database: safe, ek waqt me ek write
+- [ ] Task 5/20 — NLU model asli bolne ke andaaz par _(code ho gaya; `Test_human.csv` ke numbers baaki, wo Ali + dukaandar likhenge)_
+- [x] Task 6/20 — Database: safe, ek waqt me ek write
 
 **Phase B — Code ki buniyaad**
 - [ ] Task 7/20 — Architecture: layers, DI, chhoti screens
@@ -286,16 +286,16 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 - App kill ho to cart ghayab.
 
 **Checklist:**
-- [ ] DB write queue (mutex): saari writes ek ke baad ek. Ya exclusive transaction + usi connection par `PRAGMA foreign_keys = ON`
-- [ ] Bill save idempotent: screen khulte hi `client_bill_id` (UUID) + UNIQUE, aur `useRef` lock
-- [ ] Payment received → bill ka paid/status update ho (ek rule, ledger se match)
-- [ ] Logout = session band, data safe. Dubara login par wohi shop
-- [ ] Migration runner: `migrations/001_*.ts` list, har step transaction me, `PRAGMA foreign_key_check`, migration se pehle DB copy
-- [ ] Cart draft SQLite me autosave (app kill ke baad wapas)
-- [ ] ⚠️ D4: bill cancel (stock wapas + ledger reverse)
-- [ ] Indexes review (`EXPLAIN QUERY PLAN`): bills search, ledger
-- [ ] LIKE search me `%` aur `_` escape karo
-- [ ] Tests: ek saath do saves, double-tap, migration v1 → v2 → v3
+- [x] DB write queue (mutex): saari writes ek ke baad ek. Ya exclusive transaction + usi connection par `PRAGMA foreign_keys = ON` _(write queue)_
+- [x] Bill save idempotent: screen khulte hi `client_bill_id` (UUID) + UNIQUE, aur `useRef` lock
+- [x] Payment received → bill ka paid/status update ho (ek rule, ledger se match) _(purana bill pehle; baqi se zyada payment mana)_
+- [x] Logout = session band, data safe. Dubara login par wohi shop
+- [x] Migration runner: `migrations/001_*.ts` list, har step transaction me, `PRAGMA foreign_key_check`, migration se pehle DB copy _(`rozzy.backup.db`)_
+- [x] Cart draft SQLite me autosave (app kill ke baad wapas)
+- [x] ⚠️ D4: bill cancel (stock wapas + ledger reverse) _(Ali: haan. Receipt screen par "Bill cancel karein")_
+- [x] Indexes review (`EXPLAIN QUERY PLAN`): bills search, ledger
+- [x] LIKE search me `%` aur `_` escape karo
+- [x] Tests: ek saath do saves, double-tap, migration v1 → v2 → v3 _(aur v3 → v4)_
 
 **Done jab:** double-tap par ek hi bill banta hai, logout/login ke baad purani bills nazar aati hain.
 
