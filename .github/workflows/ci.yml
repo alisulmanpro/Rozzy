@@ -20,6 +20,19 @@ jobs:
     name: Backend + NLU (pytest)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Task 17/18: the sync tests also run on a real PostgreSQL
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: rozzy
+          POSTGRES_PASSWORD: rozzy
+          POSTGRES_DB: rozzy_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U rozzy" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://rozzy:rozzy@localhost:5432/rozzy_test
     steps:
       - uses: actions/checkout@v7
 
@@ -110,3 +123,13 @@ jobs:
       - name: JavaScript dependency audit (production only)
         working-directory: mobile
         run: pnpm audit --prod --audit-level=high
+
+  # Task 18: the API image must build (nothing is pushed).
+  docker:
+    name: API image builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: docker build -f backend/Dockerfile -t rozzy-api:ci .

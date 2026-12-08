@@ -103,3 +103,66 @@ def test_no_cors_by_default():
 def test_docs_are_open_in_dev():
     with TestClient(app) as c:
         assert c.get("/docs").status_code == 200
+
+
+# ---- Task 16: monitoring ----
+def test_events_accepts_known_events_and_drops_the_rest(client):
+    r = client.post("/v1/events", json={"events": [
+        {"name": "bill_saved", "props": {"items": 3}},
+        {"name": "parse_fail", "props": {"outcome": "timeout", "text": "do kilo ata"}},
+        {"name": "steal_text", "props": {}},
+        "junk",
+    ]})
+    assert r.status_code == 202
+    assert r.json() == {"accepted": 2, "ignored": 2}
+
+
+def test_event_props_keep_only_small_safe_values():
+    from app.observability import clean_event
+    name, props = clean_event({"name": "parse_ok", "props": {"n": 2, "ok": True, "text": "do kilo ata 40 rupee",
+                                                              "label": "slow_net", "obj": {"a": 1}}})
+    assert name == "parse_ok" and props == {"n": 2, "ok": True, "label": "slow_net"}
+
+
+def test_events_limit(client):
+    r = client.post("/v1/events", json={"events": [{"name": "app_start"}] * 51})
+    assert r.status_code == 422
+
+
+def test_metrics_count_requests_without_any_text(client):
+    client.post("/v1/parse", json={"text": "do kilo ata 40 rupee"})
+    body = client.get("/metrics").text
+    assert 'rozzy_requests_total{path="/parse",status="200"}' in body
+    assert "rozzy_request_latency_ms_count" in body
+    assert "ata" not in body
+
+
+def test_access_log_is_json_without_the_sentence(client, caplog):
+    import logging
+    with caplog.at_level(logging.INFO, logger="rozzy.access"):
+        client.post("/v1/parse", json={"text": "do kilo ata 40 rupee"}, headers={"X-Request-ID": "abc123"})
+    rec = [r for r in caplog.records if r.name == "rozzy.access"][-1]
+    assert rec.fields["request_id"] == "abc123" and rec.fields["status"] == 200 and rec.fields["path"] == "/parse"
+    assert "ata" not in str(rec.fields)
+
+
+def test_ready_and_json_formatter(client):
+    import json, logging
+    from app.observability import JsonFormatter
+    assert client.get("/v1/ready").json() == {"status": "ready"}
+    line = JsonFormatter().format(logging.LogRecord("x", logging.INFO, "f", 1, "hello", None, None))
+    assert json.loads(line)["msg"] == "hello"
+
+
+# ---- Task 18: parse cache ----
+def test_same_sentence_is_answered_from_the_cache_and_is_not_shared(client, monkeypatch):
+    import app.main as m
+    calls = []
+    real = m.predict
+    monkeypatch.setattr(m, "predict", lambda model, text: calls.append(text) or real(model, text))
+    m._parse_frozen.cache_clear()
+    a = client.post("/v1/parse", json={"text": "do kilo ata 40 rupee"}).json()
+    b = client.post("/v1/parse", json={"text": "do kilo ata 40 rupee"}).json()
+    assert a == b and len(calls) == 1
+    a["items"].clear()                                  # changing a response never changes the cache
+    assert client.post("/v1/parse", json={"text": "do kilo ata 40 rupee"}).json()["items"]

@@ -1,5 +1,9 @@
 fastapi==0.162.2
 uvicorn[standard]
 httpx          # for tests (FastAPI TestClient)
+sentry-sdk     # optional crash reports for the server (SENTRY_DSN)
 pytest
 -e ./nlu
+sqlalchemy
+alembic
+psycopg[binary]   # PostgreSQL driver (production)

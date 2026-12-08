@@ -44,11 +44,16 @@ export type CartState = {
   lastKey: number;
   /** Bumps on every change the draft should save. */
   revision: number;
+  /** Task 16: voice lines the shopkeeper deleted (for the accuracy metric; not saved in the draft). */
+  voiceRemoved: number;
+  /** Task 17: sentences the shopkeeper said for this bill (only used if they agreed to share voice samples). */
+  heard: string[];
 };
 
 export type CartActions = {
   addProduct(product: ProductRecord): void;
   addPending(items: readonly PendingCartItem[]): void;
+  noteHeard(sentence: string): void;
   updateItem(key: string, field: 'quantity' | 'price', value: string): void;
   removeItem(key: string): void;
   setCustomer(customer: CustomerRecord | null): void;
@@ -84,6 +89,8 @@ export function emptyCart(): CartState {
     paymentMethod: 'cash',
     lastKey: 0,
     revision: 0,
+    voiceRemoved: 0,
+    heard: [],
   };
 }
 
@@ -118,18 +125,26 @@ export const useCartStore = create<CartStore>()((set) => {
       set((s) => withKeys(s, (next) => addPendingToCart(s.items, pending, next)));
     },
 
+    noteHeard: (sentence) => set((s) => ({ heard: [...s.heard, sentence].slice(-10) })),
+
     updateItem: (key, field, value) => {
       if (value !== '' && !NUMBER_TEXT.test(value)) return;
       set((s) => ({
         items: s.items.map((item) =>
-          item.key === key ? { ...releaseFixedTotal(item), [field]: value } : item,
+          item.key === key
+            ? { ...releaseFixedTotal(item), [field]: value, ...(item.voice ? { voice: 'edited' as const } : {}) }
+            : item,
         ),
         revision: s.revision + 1,
       }));
     },
 
     removeItem: (key) =>
-      set((s) => ({ items: s.items.filter((i) => i.key !== key), revision: s.revision + 1 })),
+      set((s) => ({
+        items: s.items.filter((i) => i.key !== key),
+        voiceRemoved: s.voiceRemoved + (s.items.some((i) => i.key === key && i.voice) ? 1 : 0),
+        revision: s.revision + 1,
+      })),
 
     setCustomer: (customer) => set((s) => ({ customer, revision: s.revision + 1 })),
     setDiscount: (discount) => set((s) => ({ discount, revision: s.revision + 1 })),

@@ -9,11 +9,13 @@ import { router } from 'expo-router';
 
 import { useServices } from '@/data/ServicesProvider';
 import { cartCreateBillItem } from '@/domain/cart';
+import { buildTrainingSample } from '@/domain/scrub';
+import { voiceEditStats } from '@/domain/telemetry';
 import { checkBill, lowStockMessage, type BillTotals } from '@/domain/billTotals';
 import { useCartStore } from '@/state/cartStore';
 
 export function useBillSave(totals: BillTotals) {
-  const { bills } = useServices();
+  const { bills, telemetry } = useServices();
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
 
@@ -32,6 +34,24 @@ export function useBillSave(totals: BillTotals) {
         paymentMethod: totals.paidPaisa > 0 ? cart.paymentMethod : null,
         clientBillId: cart.clientBillId,
       });
+
+      // accuracy metric: of the lines voice made, how many were changed or removed (no names, no text)
+      const stats = voiceEditStats(cart.items, cart.voiceRemoved);
+      telemetry.track('bill_saved', stats);
+      if (stats.voice_items > 0) telemetry.track('item_edited_after_voice', stats);
+
+      // data flywheel: the sentence + the bill the shopkeeper really made, only with consent and without names/phones
+      if (cart.heard.length > 0) {
+        void telemetry.isTrainingConsent().then((yes) => {
+          if (!yes) return;
+          const sample = buildTrainingSample(
+            cart.heard,
+            cart.items.map((i) => ({ productName: i.product.name, quantity: i.quantity, unit: i.unit, price: i.price })),
+            cart.customer ? [cart.customer.name] : [],
+          );
+          if (sample) void telemetry.sendTrainingSample(sample);
+        }).catch(() => {});
+      }
 
       // createBill deleted the draft in the same transaction; start the next bill empty
       cart.reset();

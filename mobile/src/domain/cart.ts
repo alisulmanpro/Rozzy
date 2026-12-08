@@ -54,6 +54,8 @@ export type CartItem = {
   priceUnit: ProductUnit;
   /** Set when the shopkeeper said the whole line price ("3 kilo 300 rupay ka"). */
   fixedTotalPaisa: Paisa | null;
+  /** Task 16: the line came from voice; 'edited' once the shopkeeper changed it. Only used for the accuracy metric. */
+  voice?: 'said' | 'edited';
 };
 
 export function newCartItem(key: string, product: ProductRecord): CartItem {
@@ -74,6 +76,7 @@ export function cartItemFromPending(key: string, pending: PendingCartItem): Cart
     product: pending.product,
     quantity: formatQuantity(pending.quantityMilli, pending.unit),
     unit: pending.unit,
+    voice: 'said' as const,
   };
 
   if (pending.pricing.kind === 'total') {
@@ -138,6 +141,7 @@ export function addPendingToCart(
         updated[index] = {
           ...updated[index],
           quantity: addQuantityText(updated[index], pending.quantityMilli),
+          voice: updated[index].voice ?? 'said',
         };
         continue;
       } catch {

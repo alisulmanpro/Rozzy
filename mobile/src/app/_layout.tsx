@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ActivityIndicator, AppState, Text, View } from 'react-native';
 
 import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
 import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
@@ -9,27 +9,90 @@ import { Poppins_500Medium } from '@expo-google-fonts/poppins/500Medium';
 import { Poppins_600SemiBold } from '@expo-google-fonts/poppins/600SemiBold';
 import { Poppins_700Bold } from '@expo-google-fonts/poppins/700Bold';
 import { useFonts } from 'expo-font';
+import * as Network from 'expo-network';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 
 import { ServicesProvider, useServices } from '@/data/ServicesProvider';
+import { reportCrash, startCrashReporting } from '@/data/telemetry/crashReporter';
 import { ErrorBoundary, OfflineBanner } from '@/shared/ui';
 import { fonts, makeStyles, ThemeProvider, useTheme } from '@/shared/theme';
+
+// B19: keep the native splash up until fonts and the database are ready (no fixed 2.5 s wait)
+void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 /** Root: theme (light/dark from the phone), services (DI), crash guard, fonts, database. */
 export default function RootLayout() {
   return (
     <ThemeProvider>
       <ServicesProvider>
-        <ErrorBoundary>
+        <CrashGuard>
           <AppShell />
-        </ErrorBoundary>
+        </CrashGuard>
       </ServicesProvider>
     </ThemeProvider>
   );
 }
 
+/** ErrorBoundary that also reports the crash (Task 16): counted as an event, and sent to Sentry when it is on. */
+function CrashGuard({ children }: { children: ReactNode }) {
+  const { telemetry } = useServices();
+  return (
+    <ErrorBoundary
+      onError={(error) => {
+        telemetry.track('app_crash');
+        void telemetry.flush();
+        reportCrash(error);
+      }}
+    >
+      {children}
+    </ErrorBoundary>
+  );
+}
+
+/** Starts crash reporting when the shopkeeper has not opted out, and sends the event buffer every 30 s. */
+function useMonitoring() {
+  const { telemetry } = useServices();
+  const { cloud } = useServices();
+  // Task 17: sync in the background. Quietly, on wifi (a sync can be big; "Abhi sync karein" works on any network).
+  useEffect(() => {
+    const run = async () => {
+      try {
+        const status = await cloud.status();
+        if (!status.enabled) return;
+        const net = await Network.getNetworkStateAsync();
+        if (net.isConnected && net.type !== Network.NetworkStateType.CELLULAR) await cloud.syncNow();
+      } catch {
+        // offline or the server is away: the next round tries again
+      }
+    };
+    void run();
+    const timer = setInterval(() => void run(), 5 * 60_000);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && void run());
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [cloud]);
+
+  useEffect(() => {
+    let active = true;
+    void telemetry.isEnabled().then((on) => {
+      if (active && on) startCrashReporting();
+    });
+    const timer = setInterval(() => void telemetry.flush(), 30_000);
+    const sub = AppState.addEventListener('change', (s) => s !== 'active' && void telemetry.flush());
+    return () => {
+      active = false;
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [telemetry]);
+}
+
 function AppShell() {
+  useMonitoring();
   const styles = useStyles();
   const { colors, scheme } = useTheme();
   const { database } = useServices();
@@ -71,6 +134,11 @@ function AppShell() {
       mounted = false;
     };
   }, [database]);
+
+  const ready = (loaded || !!fontError) && (databaseReady || !!databaseError);
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
 
   if (fontError || databaseError) {
     return (

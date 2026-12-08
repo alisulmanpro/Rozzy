@@ -105,7 +105,7 @@ describe('database schema, migration and negative stock', () => {
     rawDb.exec(`PRAGMA user_version = ${DATABASE_VERSION};`);
 
     const version = rawDb.prepare('PRAGMA user_version;').get() as { user_version: number };
-    expect(version.user_version).toBe(4);
+    expect(version.user_version).toBe(DATABASE_VERSION);
 
     // stock_movements table exists
     const stockMovementsTable = rawDb
@@ -165,7 +165,7 @@ describe('database schema, migration and negative stock', () => {
 
     const newVersion = rawDb.prepare('PRAGMA user_version;').get() as { user_version: number };
     expect(newVersion.user_version).toBe(DATABASE_VERSION);
-    expect(newVersion.user_version).toBe(4);
+    expect(newVersion.user_version).toBe(5);
 
     // Foreign key enforcement is back ON after migration
     const fkStatus = rawDb.prepare('PRAGMA foreign_keys;').get() as { foreign_keys: number };

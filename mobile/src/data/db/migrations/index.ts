@@ -11,11 +11,12 @@ import { DATABASE_VERSION, INITIAL_SCHEMA_SQL } from '@/data/db/schema';
 import { migration002 } from '@/data/db/migrations/002_stock_movements';
 import { migration003 } from '@/data/db/migrations/003_milli_units';
 import { migration004 } from '@/data/db/migrations/004_safe_writes';
+import { migration005 } from '@/data/db/migrations/005_sync';
 import type { Migration, MigrationDb } from '@/data/db/migrations/types';
 
 export type { Migration, MigrationDb } from '@/data/db/migrations/types';
 
-export const MIGRATIONS: readonly Migration[] = [migration002, migration003, migration004];
+export const MIGRATIONS: readonly Migration[] = [migration002, migration003, migration004, migration005];
 
 export type MigrateOptions = {
   /** Copies the database before an upgrade. Not called for a fresh install or when nothing to do. */

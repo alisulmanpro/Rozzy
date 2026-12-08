@@ -20,3 +20,9 @@ nlu/data/Train.csv
 .DS_Store
 .vscode/
 .idea/
+
+# Local dev databases
+*.db
+*.db-journal
+ops/backups/
+ops/*.log

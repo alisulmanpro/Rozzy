@@ -12,13 +12,15 @@ import { fontWeights, makeStyles } from '@/shared/theme';
 
 import { useBillStyles } from './billStyles';
 
+const MAX_ROWS = 30;   // the picker is inside the bill's ScrollView: show 30, the search box finds the rest
+
 /** Search products and tap + to add one to the bill. */
 export default function ProductPicker({ onAdd }: { onAdd: (product: ProductRecord) => void }) {
   const shared = useBillStyles();
   const styles = useStyles();
   const { products } = useServices();
   const [search, setSearch] = useState('');
-  const list = useSearchList('products', search, products.list);
+  const list = useSearchList('products', search, products.list, MAX_ROWS);
 
   return (
     <>

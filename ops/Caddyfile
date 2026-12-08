@@ -1,0 +1,11 @@
+# Task 18: HTTPS in front of the API. Caddy gets and renews the certificate by itself (the domain must point here).
+{$ROZZY_DOMAIN} {
+	encode gzip
+	# `api` resolves to every replica; Caddy spreads requests between them and stops sending to one that fails /v1/ready
+	reverse_proxy api:8000 {
+		lb_policy round_robin
+		health_uri /v1/ready
+		health_interval 10s
+		lb_try_duration 3s
+	}
+}

@@ -4,13 +4,13 @@ import { StatusBar } from 'expo-status-bar';
 import { Image, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useServices } from '@/data/ServicesProvider';
 import { fontSizes, fontWeights, fonts, makeStyles, spacing, voicePalette } from '@/shared/theme';
 import { useSessionActions } from '@/state/useSessionActions';
 
-const SPLASH_DURATION_MS = 2500;
-
 export default function SplashScreen() {
   const session = useSessionActions();
+  const { telemetry } = useServices();
   const styles = useStyles();
   useEffect(() => {
     StatusBar.setStyle('light');
@@ -23,31 +23,24 @@ export default function SplashScreen() {
   useEffect(() => {
     let isMounted = true;
 
-    const timer = setTimeout(async () => {
+    // B19: no fixed delay. The native splash stays until fonts + database are ready (_layout.tsx),
+    // then this screen checks the saved shop and moves on at once.
+    (async () => {
       try {
         const activeShop = await session.check();
-
         if (!isMounted) return;
-
-        if (activeShop) {
-          router.replace('/home');
-        } else {
-          router.replace('/login');
-        }
+        telemetry.track('app_start', { ms: Math.round(performance.now()) });   // JS start until the first screen
+        router.replace(activeShop ? '/home' : '/login');
       } catch (error) {
         console.error('Unable to load saved shop:', error);
-
-        if (isMounted) {
-          router.replace('/login');
-        }
+        if (isMounted) router.replace('/login');
       }
-    }, SPLASH_DURATION_MS);
+    })();
 
     return () => {
       isMounted = false;
-      clearTimeout(timer);
     };
-  }, [session]);
+  }, [session, telemetry]);
 
   return (
     <SafeAreaView style={styles.safeArea}>

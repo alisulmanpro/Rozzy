@@ -64,6 +64,30 @@ export async function createShop(input: CreateShopInput): Promise<Shop> {
   return shop;
 }
 
+/**
+ * Second phone joining a shop from the cloud (Task 17): the shop gets the SAME id, so synced records fit.
+ * It starts empty (the shop's products and bills come with the first sync, so the catalogue is not seeded here).
+ */
+export async function adoptSyncedShop(input: { id: string; name: string }): Promise<Shop> {
+  forgetActiveShop();
+  const db = await getDatabase();
+  const now = new Date().toISOString();
+  await writeTransaction(db, async () => {
+    await db.runAsync(
+      'INSERT OR IGNORE INTO shops (id, name, language, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      input.id, input.name, 'Roman Urdu', now, now,
+    );
+    await db.runAsync(
+      `INSERT OR REPLACE INTO device_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?), (?, '1', ?)`,
+      ACTIVE_SHOP_SETTING, input.id, now, SESSION_SETTING, now,
+    );
+  });
+  forgetActiveShop();
+  const shop = await db.getFirstAsync<Shop>('SELECT * FROM shops WHERE id = ?', input.id);
+  if (!shop) throw new Error('Shop could not be opened.');
+  return shop;
+}
+
 /** The shop this phone uses, logged in or not. Logout never forgets it (B16). */
 export async function getSavedShop(): Promise<Shop | null> {
   const db = await getDatabase();

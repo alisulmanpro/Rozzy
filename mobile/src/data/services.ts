@@ -21,6 +21,9 @@ import type {
 
 import * as api from './api/client';
 import { getDatabase } from './db/database';
+import { cloud as cloudApi, sendTrainingSample, type CloudStatus } from './sync/cloud';
+import { createTelemetry, type Telemetry } from './telemetry/telemetry';
+import * as deviceSettings from './repositories/deviceSettings';
 import { fallbackParser, type SentenceParser } from './parsers/sentenceParser';
 import * as billRepo from './repositories/billRepository';
 import * as cartDraftRepo from './repositories/cartDraftRepository';
@@ -41,7 +44,7 @@ export interface BillService {
 export interface ProductService {
   create(input: CreateProductInput): Promise<ProductRecord>;
   getById(productId: string): Promise<ProductRecord | null>;
-  list(search?: string): Promise<ProductRecord[]>;
+  list(search?: string, limit?: number): Promise<ProductRecord[]>;
   update(productId: string, input: UpdateProductInput): Promise<ProductRecord>;
   remove(productId: string): Promise<void>;
   ensureCatalogueSeeded(shopId: string): Promise<number>;
@@ -73,6 +76,23 @@ export interface DashboardService {
   summary(): Promise<DashboardSummary>;
 }
 
+export interface CloudService {
+  status(): Promise<CloudStatus>;
+  enable(): Promise<CloudStatus>;
+  join(code: string): Promise<CloudStatus>;
+  syncNow(): Promise<CloudStatus>;
+  disable(deleteCloudCopy: boolean): Promise<CloudStatus>;
+}
+
+export interface TelemetryService extends Telemetry {
+  /** Shopkeeper agreed to share scrubbed voice sentences for retraining (Task 17). */
+  isTrainingConsent(): Promise<boolean>;
+  setTrainingConsent(enabled: boolean): Promise<void>;
+  sendTrainingSample(sample: { text: string; final_items: unknown[] }): Promise<void>;
+  isEnabled(): Promise<boolean>;
+  setEnabled(enabled: boolean): Promise<void>;
+}
+
 export interface ServerSettings {
   defaultUrl: string;
   /** false in production builds: the address is fixed and the setting is hidden (Task 12). */
@@ -97,6 +117,8 @@ export type AppServices = {
   dashboard: DashboardService;
   parser: SentenceParser;
   server: ServerSettings;
+  telemetry: TelemetryService;
+  cloud: CloudService;
 };
 
 /** What a write changed, so screens showing it can read again (see state/dataVersion.ts). */
@@ -121,7 +143,13 @@ export function createAppServices(
   onChange: OnDataChange = () => {},
 ): AppServices {
   // a bill moves stock, and udhaar moves the customer's balance
+  const allData = ['bills', 'products', 'customers'] as ChangedData[];
   const billWrite = ['bills', 'products', 'customers'] as ChangedData[];
+
+  const telemetry = createTelemetry({
+    enabled: deviceSettings.getTelemetryEnabled,
+    send: (events) => api.sendEvents(events),
+  });
 
   return {
     database: { open: async () => void (await getDatabase()) },
@@ -166,6 +194,23 @@ export function createAppServices(
       getUrl: api.getApiUrl,
       setUrl: api.setApiUrl,
       test: api.testApiConnection,
+    },
+    // sync changes bills, stock and customers behind the screens' back, so every screen reads again
+    cloud: {
+      status: cloudApi.status,
+      enable: reporting(cloudApi.enable, onChange, allData),
+      join: reporting(cloudApi.join, onChange, ['shop', ...allData]),
+      syncNow: reporting(cloudApi.syncNow, onChange, allData),
+      disable: cloudApi.disable,
+    },
+    telemetry: {
+      track: telemetry.track,
+      flush: telemetry.flush,
+      isEnabled: deviceSettings.getTelemetryEnabled,
+      setEnabled: deviceSettings.setTelemetryEnabled,
+      isTrainingConsent: deviceSettings.getTrainingConsent,
+      setTrainingConsent: deviceSettings.setTrainingConsent,
+      sendTrainingSample,
     },
     ...overrides,
   };

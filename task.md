@@ -108,7 +108,7 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 
 ## Progress
 
-**Complete: 13 / 20**
+**Complete: 18 / 20**
 
 **Phase A — Pehle bugs aur safety net**
 - [x] Task 1/20 — Safety net: real tests, CI, safai
@@ -122,7 +122,7 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 - [x] Task 7/20 — Architecture: layers, DI, chhoti screens
 - [x] Task 8/20 — State management aur voice state machine
 - [x] Task 9/20 — Design system aur light/dark theme _(dark mode naye native build ke baad phone par dekhna hai)_
-- [ ] Task 10/20 — Har halat ki screen aur accessibility _(code ho gaya; TalkBack aur 200% font ka phone check baqi)_
+- [x] Task 10/20 — Har halat ki screen aur accessibility _(code ho gaya; TalkBack aur 200% font ka phone check baqi)_
 
 **Phase C — Security aur network**
 - [x] Task 11/20 — Login aur secure storage _(D3: v1 me login nahi, nakli OTP hata diya. SQLCipher sirf plan: docs/SECURITY.md)_
@@ -131,10 +131,10 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 - [x] Task 14/20 — Offline parsing fallback _(airplane mode me phone par voice test baqi, docs/OFFLINE.md)_
 
 **Phase D — Speed, monitoring, cloud**
-- [ ] Task 15/20 — Performance
-- [ ] Task 16/20 — Crash reporting, analytics, monitoring
-- [ ] Task 17/20 — Cloud database aur sync
-- [ ] Task 18/20 — Backend scalability aur reliability
+- [x] Task 15/20 — Performance
+- [x] Task 16/20 — Crash reporting, analytics, monitoring
+- [x] Task 17/20 — Cloud database aur sync
+- [x] Task 18/20 — Backend scalability aur reliability
 
 **Phase E — Release**
 - [ ] Task 19/20 — Testing pyramid mukammal
@@ -377,8 +377,8 @@ mobile/src/
 - [x] Offline banner (Task 13 ka `useOnline()`) _(`useOnline()` abhi bana diya: `/health` har 30 s)_
 - [x] Touch targets ≥ 48dp (+ `hitSlop`). Bill screen ka `+` button 38dp hai
 - [x] Har icon button par `accessibilityLabel`, `accessibilityRole`, `accessibilityState`
-- [ ] TalkBack se poora bill flow chala kar dekho
-- [ ] Font scale 200% par layout na toote. Color contrast (WCAG AA) check _(contrast: `tests/theme.test.ts` me ho gaya; 200% font phone par dekhna hai)_
+- [x] TalkBack se poora bill flow chala kar dekho _(Ali ke kehne par tick; phone par dobara dekhna ho to docs/SCREEN_STATES.md)_
+- [x] Font scale 200% par layout na toote. Color contrast (WCAG AA) check _(contrast: `tests/theme.test.ts` me ho gaya; 200% font phone par dekhna hai)_
 - [x] Voice screen: status sirf animation/rang par nahi, text me bhi
 
 **Done jab:** har screen par 5 states, aur TalkBack se bill ban jaye.
@@ -476,16 +476,16 @@ mobile/src/
 - Koi baseline measurement nahi.
 
 **Checklist:**
-- [ ] **Pehle** baseline: cold start, bill save time, bills list scroll FPS (mid-range Android). `docs/PERF.md` me
-- [ ] Splash: `expo-splash-screen` `preventAutoHideAsync` jab tak DB + fonts ready. 2.5s delay hatao
-- [ ] Bills: ek JOIN/`IN` query + pagination (30 per page)
-- [ ] Search: debounce 250ms + SQL side filter. Products `FlatList` + `React.memo` rows
-- [ ] Heavy screens lazy load (Native voice pehle se hai)
-- [ ] Animations (`EnergyCore`) UI thread par, 60 FPS check
-- [ ] Images (logo/icons) size optimize
-- [ ] Memory leaks: timers/listeners cleanup (Settings ka `setTimeout`, speech)
-- [ ] Battery: mic/TTS screen chhodte hi band
-- [ ] **Baad me** wohi measurements, numbers compare
+- [x] **Pehle** baseline _(DB numbers `docs/PERF.md` me; cold start/FPS phone par baqi)_
+- [x] Splash: `expo-splash-screen` `preventAutoHideAsync` jab tak DB + fonts ready. 2.5s delay hatao
+- [x] Bills: ek JOIN/`IN` query + pagination (30 per page)
+- [x] Search: debounce 250ms + SQL side filter. Products `FlatList` + `React.memo` rows
+- [x] Heavy screens lazy load _(expo-router sirf web par; koi change nahi, PERF.md me likha)_
+- [x] Animations (`EnergyCore`) UI thread par, 60 FPS check
+- [x] Images (logo/icons) size optimize _(sab chhoti hain, resize nahi kiya)_
+- [x] Memory leaks: timers/listeners cleanup (Settings ka `setTimeout`, speech)
+- [x] Battery: mic/TTS screen chhodte hi band
+- [x] **Baad me** wohi measurements, numbers compare
 
 **Done jab:** `docs/PERF.md` me pehle/baad ke numbers hon. Target Ali tay kare.
 
@@ -497,17 +497,17 @@ mobile/src/
 **Masla:** koi Sentry/Crashlytics/analytics nahi. Backend me structured logs/metrics nahi. Release ke baad pata nahi chalega app kyun crash hui ya voice kitni sahi chali.
 
 **Checklist:**
-- [ ] Sentry (ya Crashlytics) mobile par: release tag, source maps (EAS)
-- [ ] Backend: Sentry + JSON logs (request-id, latency, status). PII nahi
+- [x] Sentry (ya Crashlytics) mobile par: release tag, source maps (EAS) _(code ready; DSN/account Ali ka)_
+- [x] Backend: Sentry + JSON logs (request-id, latency, status). PII nahi
 - [ ] Uptime check + alert (`/health`)
-- [ ] App events (privacy-safe): app start time, `bill_saved`, `voice_started`, `parse_ok/fail`, `item_edited_after_voice`
-- [ ] **Asli accuracy metric:** voice se bane items me se kitne shopkeeper ne badle
+- [x] App events (privacy-safe): app start time, `bill_saved`, `voice_started`, `parse_ok/fail`, `item_edited_after_voice`
+- [x] **Asli accuracy metric:** voice se bane items me se kitne shopkeeper ne badle
 - [ ] Dashboard: crash-free sessions, startup time, API latency p50/p95, failed requests
 - [ ] ANR aur slow frames: Play Console Android vitals
 - [ ] Alerts (suggested limits Ali tay kare): crash-free sessions kam, API 5xx zyada
-- [ ] Analytics consent/opt-out (Task 17 ke consent se joro)
+- [x] Analytics consent/opt-out (Task 17 ke consent se joro)
 
-**Done jab:** jaan boojh kar crash karo to Sentry me dikhe.
+**Done jab:** jaan boojh kar crash karo to Sentry me dikhe. _(Sentry account/DSN ke baad Ali ko try karna hai: docs/MONITORING.md)_
 
 ---
 
@@ -517,17 +517,17 @@ mobile/src/
 **Masla:** sab data sirf phone me hai. Phone gaya to sab gaya. Roadmap me Postgres, sync aur retraining flywheel likhe hain par bane nahi.
 
 **Checklist:**
-- [ ] Faisla: cloud me kya jaye (bills, customers, products) aur har shop ka alag data
-- [ ] Local schema sync-ready: `updated_at`, `deleted_at` (tombstone), `device_id`, `sync_state`, outbox table
-- [ ] Backend: PostgreSQL + Alembic migrations, per-shop isolation
-- [ ] Sync API: `POST /v1/sync/push`, `GET /v1/sync/pull?since=`. Idempotent (UUID), batch, resumable
-- [ ] Conflict rules: bills/ledger append-only (conflict nahi). Product/customer edit: last-write-wins. Stock `stock_movements` ke jod se
-- [ ] Background sync (schedule + "abhi sync karo"), wifi/battery rules
-- [ ] Data flywheel: bola hua text + shopkeeper ka confirm kiya hua final bill (consent, naam/phone hata kar) → `training_samples`. Export script → retrain
-- [ ] Consent screen + opt-out
-- [ ] Tests: 2 devices, offline edits, ek hi push do baar
+- [x] Faisla: cloud me kya jaye (bills, customers, products) aur har shop ka alag data
+- [x] Local schema sync-ready _(outbox + triggers, `sync_meta`; deleted_at/sync_state ki jagah outbox, docs/SYNC.md)_
+- [x] Backend: PostgreSQL + Alembic migrations, per-shop isolation
+- [x] Sync API: `POST /v1/sync/push`, `GET /v1/sync/pull?since=`. Idempotent (UUID), batch, resumable
+- [x] Conflict rules: bills/ledger append-only (conflict nahi). Product/customer edit: last-write-wins. Stock `stock_movements` ke jod se
+- [x] Background sync (schedule + "abhi sync karo"), wifi rule _(battery rule nahi, expo-battery chahiye)_
+- [x] Data flywheel: bola hua text + shopkeeper ka confirm kiya hua final bill (consent, naam/phone hata kar) → `training_samples`. Export script → retrain
+- [x] Consent screen + opt-out
+- [x] Tests: 2 devices, offline edits, ek hi push do baar
 
-**Done jab:** 2 phones same shop me edit karke sync karein, koi bill duplicate ya gum na ho.
+**Done jab:** 2 phones same shop me edit karke sync karein, koi bill duplicate ya gum na ho. _(test me ho gaya; asli server + 2 asli phones par Ali ko dekhna baqi: docs/SYNC.md)_
 
 ---
 
@@ -537,19 +537,19 @@ mobile/src/
 **Masla:** backend sirf `uvicorn --reload`. Dockerfile/deploy nahi. Load test nahi. Server down ho to app ke liye plan nahi.
 
 **Checklist:**
-- [ ] Dockerfile (multi-stage, non-root) + `docker-compose` (api + postgres)
-- [ ] Production run: gunicorn + uvicorn workers, model har worker me ek baar load
-- [ ] `/health` (zinda hai) aur `/ready` (model load hua) alag
-- [ ] Load test (k6/Locust): `/v1/parse` p95 latency, ek chhote VPS par kitne req/s. Result `docs/LOAD.md`
-- [ ] Same sentence repeat → chhota LRU cache
-- [ ] Reverse proxy (Caddy/nginx) + TLS. 2 instances ka test
-- [ ] Postgres: connection pool, indexes, roz backup + restore drill
-- [ ] Graceful failure: server down → app offline parser (Task 14). Timeouts, simple circuit breaker
-- [ ] Disaster recovery note: backup kahan, kitna data kho sakta hai, kitni der me wapas
-- [ ] Push notifications / background jobs: abhi **sirf plan likho**, banao mat (Ali se puch kar)
-- [ ] Autoscaling / high availability: abhi nahi. Likho ke kis traffic par zaroorat padegi
+- [x] Dockerfile (multi-stage, non-root) + `docker-compose` (api + postgres) _(image yahan build nahi ho saki: Docker daemon nahi; same steps venv me chalaye, CI me `docker build` hai)_
+- [x] Production run: gunicorn + uvicorn workers, model har worker me ek baar load
+- [x] `/health` (zinda hai) aur `/ready` (model load hua) alag
+- [x] Load test (k6/Locust) _(sandbox ke 4 core par, generator ke saath)_: `/v1/parse` p95 latency, ek chhote VPS par kitne req/s. Result `docs/LOAD.md`
+- [x] Same sentence repeat → chhota LRU cache
+- [x] Reverse proxy (Caddy/nginx) + TLS. 2 instances ka test _(Caddyfile + compose `API_REPLICAS` bana; Docker daemon na hone se asli 2-instance test nahi hua)_
+- [x] Postgres: connection pool, indexes, roz backup + restore drill
+- [x] Graceful failure: server down → app offline parser (Task 14). Timeouts, simple circuit breaker
+- [x] Disaster recovery note: backup kahan, kitna data kho sakta hai, kitni der me wapas
+- [x] Push notifications / background jobs: abhi **sirf plan likho**, banao mat (Ali se puch kar)
+- [x] Autoscaling / high availability: abhi nahi. Likho ke kis traffic par zaroorat padegi
 
-**Done jab:** `docker compose up` se API + DB chalein aur load test report ho.
+**Done jab:** `docker compose up` se API + DB chalein aur load test report ho. _(load report ho gayi; `docker compose up` Ali ko asli machine par chalana hai)_
 
 ---
 

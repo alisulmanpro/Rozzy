@@ -5,7 +5,7 @@ import { MAX_QUANTITY_MILLI } from '@/domain/quantity';
 import type { ProductUnit } from '@/domain/catalogue/products';
 
 import { getDatabase } from '@/data/db/database';
-import { enqueueWrite } from '@/data/db/writeQueue';
+import { enqueueWrite, likeContains } from '@/data/db/writeQueue';
 import { requireActiveShopId } from '@/data/repositories/shopRepository';
 
 type ProductRow = {
@@ -145,34 +145,36 @@ export async function getProductById(
   return row ? mapProduct(row) : null;
 }
 
+/** Search runs in SQL (name, aliases, barcode), not by loading every product into JS. `limit` caps the rows. */
 export async function listProducts(
   search = '',
+  limit?: number,
 ): Promise<ProductRecord[]> {
   const db = await getDatabase();
   const shopId = await requireActiveShopId();
-  const normalizedSearch = search.trim().toLowerCase();
+  const text = search.trim();
+  const pattern = likeContains(text);
 
   const rows = await db.getAllAsync<ProductRow>(
     `SELECT * FROM products
      WHERE shop_id = ? AND is_active = 1
-     ORDER BY name COLLATE NOCASE ASC`,
+       AND (
+         ? = ''
+         OR name LIKE ? ESCAPE '\\'
+         OR aliases_json LIKE ? ESCAPE '\\'
+         OR COALESCE(barcode, '') LIKE ? ESCAPE '\\'
+       )
+     ORDER BY name COLLATE NOCASE ASC
+     ${limit ? 'LIMIT ?' : ''}`,
     shopId,
+    text,
+    pattern,
+    pattern,
+    pattern,
+    ...(limit ? [limit] : []),
   );
 
-  const allProducts = rows.map(mapProduct);
-
-  if (!normalizedSearch) {
-    return allProducts;
-  }
-
-  return allProducts.filter(
-    (product) =>
-      product.name.toLowerCase().includes(normalizedSearch) ||
-      product.aliases.some((alias) =>
-        alias.toLowerCase().includes(normalizedSearch),
-      ) ||
-      (product.barcode ?? '').toLowerCase().includes(normalizedSearch),
-  );
+  return rows.map(mapProduct);
 }
 
 export async function updateProduct(

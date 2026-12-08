@@ -6,7 +6,7 @@
 import { useRef, useState, type Dispatch } from 'react';
 import { router } from 'expo-router';
 
-import { describeError } from '@/domain/apiError';
+import { ApiError, describeError } from '@/domain/apiError';
 import { useServices } from '@/data/ServicesProvider';
 import type { PendingCartItem } from '@/domain/cart';
 import { customItemToProductInput, draftFromSpoken, type CustomItemDraft } from '@/domain/customItem';
@@ -26,7 +26,7 @@ export type CustomItemForm = {
 };
 
 export function useVoiceTurn(dispatch: Dispatch<VoiceEvent>, speak: Speak, mounted: { current: boolean }) {
-  const { parser, products } = useServices();
+  const { parser, products, telemetry } = useServices();
   const [custom, setCustom] = useState<CustomItemForm | null>(null);
   const [customError, setCustomError] = useState<string | null>(null);
   const [customBusy, setCustomBusy] = useState(false);
@@ -100,8 +100,14 @@ export function useVoiceTurn(dispatch: Dispatch<VoiceEvent>, speak: Speak, mount
 
       dispatch({ type: 'MESSAGE', text: 'Rozzy samajh rahi hai…' });
       abortRef.current = new AbortController();
+      const startedAt = Date.now();
       const parsed = await parser.parse(sentence, abortRef.current.signal);
       if (stale()) return;
+      telemetry.track(parsed.source === 'offline' ? 'parse_offline' : 'parse_ok', {
+        ms: Date.now() - startedAt,
+        items: parsed.items?.length ?? 0,
+        review: !!parsed.needs_review,
+      });
       const offlineAnswer = parsed.source === 'offline';
 
       if (!parsed.items || parsed.items.length === 0) {
@@ -110,6 +116,7 @@ export function useVoiceTurn(dispatch: Dispatch<VoiceEvent>, speak: Speak, mount
         return;
       }
 
+      useCartStore.getState().noteHeard(sentence);
       const catalogue = await products.list('');
       if (stale()) return;
       if (offlineAnswer) {
@@ -119,6 +126,7 @@ export function useVoiceTurn(dispatch: Dispatch<VoiceEvent>, speak: Speak, mount
       await continueTurn(startTurn(parsed.items, catalogue));
     } catch (err) {
       if (stale()) return;
+      telemetry.track('parse_fail', { outcome: err instanceof ApiError ? err.kind : 'unknown' });
       dispatch({ type: 'FAILED', message: describeError(err) });
       await speak('Server se rabta nahi ho saka. Likh kar bill banayein.', undefined, false);
     } finally {

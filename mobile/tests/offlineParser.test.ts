@@ -89,3 +89,34 @@ describe('fallback strategy', () => {
     await expect(withFallback(server(new Error('boom')), offlineParser).parse('x', ctl.signal)).rejects.toThrow('boom');
   });
 });
+
+describe('circuit breaker (Task 18)', () => {
+  const good: ParseResponse = { text: 'x', language_guess: 'Roman_Urdu', language_confidence: 1, items: [], needs_review: false };
+
+  test('after 3 failures in a row the server is not tried for 60 s, then once more', async () => {
+    let t = 0;
+    const primary = jest.fn(async (): Promise<ParseResponse> => { throw new ApiError('timeout'); });
+    const p = withFallback({ name: 's', parse: primary }, offlineParser, { now: () => t });
+
+    for (let i = 0; i < 3; i++) expect((await p.parse('do kilo ata 40 rupee')).source).toBe('offline');
+    expect(primary).toHaveBeenCalledTimes(3);
+
+    expect((await p.parse('do kilo ata 40 rupee')).source).toBe('offline');
+    expect(primary).toHaveBeenCalledTimes(3);              // open: the server was skipped
+
+    t = 61_000;
+    await p.parse('do kilo ata 40 rupee');
+    expect(primary).toHaveBeenCalledTimes(4);              // one try after the pause
+  });
+
+  test('a success resets the count, so scattered failures never open it', async () => {
+    const primary = jest.fn()
+      .mockRejectedValueOnce(new ApiError('timeout')).mockRejectedValueOnce(new ApiError('timeout'))
+      .mockResolvedValueOnce(good)
+      .mockRejectedValueOnce(new ApiError('timeout')).mockRejectedValueOnce(new ApiError('timeout'))
+      .mockResolvedValue(good);
+    const p = withFallback({ name: 's', parse: primary }, offlineParser);
+    for (let i = 0; i < 6; i++) await p.parse('do kilo ata 40 rupee');
+    expect(primary).toHaveBeenCalledTimes(6);
+  });
+});
