@@ -4,3 +4,8 @@ allowBuilds:
 permissions:
   expo-sqlite:
     skills: false
+# Task 12: force patched versions of transitive packages that `pnpm audit` flagged
+# (all come from Metro / Expo tooling, not from our own code).
+overrides:
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
+  ws@>=7.0.0 <7.5.14: ^7.5.14

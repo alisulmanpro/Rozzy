@@ -21,7 +21,7 @@ import type {
 
 import * as api from './api/client';
 import { getDatabase } from './db/database';
-import { serverParser, type SentenceParser } from './parsers/sentenceParser';
+import { fallbackParser, type SentenceParser } from './parsers/sentenceParser';
 import * as billRepo from './repositories/billRepository';
 import * as cartDraftRepo from './repositories/cartDraftRepository';
 import * as catalogueRepo from './repositories/catalogueSeeder';
@@ -75,6 +75,8 @@ export interface DashboardService {
 
 export interface ServerSettings {
   defaultUrl: string;
+  /** false in production builds: the address is fixed and the setting is hidden (Task 12). */
+  editable: boolean;
   getUrl(): Promise<string>;
   setUrl(url: string): Promise<string>;
   test(url?: string): ReturnType<typeof api.testApiConnection>;
@@ -157,9 +159,10 @@ export function createAppServices(
       clear: cartDraftRepo.clearCartDraft,
     },
     dashboard: { summary: dashboardRepo.getDashboardSummary },
-    parser: serverParser,
+    parser: fallbackParser,
     server: {
       defaultUrl: api.DEFAULT_API_URL,
+      editable: !api.IS_PRODUCTION,
       getUrl: api.getApiUrl,
       setUrl: api.setApiUrl,
       test: api.testApiConnection,

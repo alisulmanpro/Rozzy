@@ -22,4 +22,6 @@ export interface ParseResponse {
   language_confidence: number;
   items: ParsedItem[];
   needs_review: boolean;
+  /** Where the answer came from. Missing = the server. */
+  source?: "server" | "offline";
 }

@@ -108,7 +108,7 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 
 ## Progress
 
-**Complete: 9 / 20**
+**Complete: 13 / 20**
 
 **Phase A — Pehle bugs aur safety net**
 - [x] Task 1/20 — Safety net: real tests, CI, safai
@@ -125,10 +125,10 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 - [ ] Task 10/20 — Har halat ki screen aur accessibility _(code ho gaya; TalkBack aur 200% font ka phone check baqi)_
 
 **Phase C — Security aur network**
-- [ ] Task 11/20 — Login aur secure storage
-- [ ] Task 12/20 — Backend aur build security
-- [ ] Task 13/20 — Network layer
-- [ ] Task 14/20 — Offline parsing fallback
+- [x] Task 11/20 — Login aur secure storage _(D3: v1 me login nahi, nakli OTP hata diya. SQLCipher sirf plan: docs/SECURITY.md)_
+- [x] Task 12/20 — Backend aur build security _(asli release APK par HTTPS ka phone check baqi, docs/SECURITY.md ki checklist)_
+- [x] Task 13/20 — Network layer
+- [x] Task 14/20 — Offline parsing fallback _(airplane mode me phone par voice test baqi, docs/OFFLINE.md)_
 
 **Phase D — Speed, monitoring, cloud**
 - [ ] Task 15/20 — Performance
@@ -393,13 +393,13 @@ mobile/src/
 **Masla:** B17: `LoginScreen` ka OTP nakli hai, kisi server se verify nahi hota. Backend `/parse` bina login ke khula hai. Customer phone numbers SQLite me plain text me hain.
 
 **Checklist:**
-- [ ] ⚠️ D3: v1 me login chahiye ya sirf local shop?
-- [ ] Nakli OTP hatao ya real karo. "Fake" kuch bhi na rahe
-- [ ] Real login ho to provider ke saath (Firebase Auth / Supabase / Twilio Verify). OAuth2/OIDC jahan mile (PKCE). Khud ka password system na banao
-- [ ] Tokens `expo-secure-store` me, AsyncStorage me nahi. Logout par delete
-- [ ] Backend: JWT verify (FastAPI dependency)
-- [ ] ⚠️ D8: local DB encryption (SQLCipher). Pehle Expo docs check
-- [ ] Logout par kya mitta hai aur kya rehta hai, Task 6 ke saath mila kar likho
+- [x] ⚠️ D3: v1 me login chahiye ya sirf local shop?
+- [x] Nakli OTP hatao ya real karo. "Fake" kuch bhi na rahe
+- [x] _(skip, D3)_ Real login ho to provider ke saath (Firebase Auth / Supabase / Twilio Verify). OAuth2/OIDC jahan mile (PKCE). Khud ka password system na banao
+- [x] _(skip, koi token nahi)_ Tokens `expo-secure-store` me, AsyncStorage me nahi. Logout par delete
+- [x] _(skip, D3)_ Backend: JWT verify (FastAPI dependency)
+- [x] ⚠️ D8: local DB encryption (SQLCipher). Pehle Expo docs check
+- [x] Logout par kya mitta hai aur kya rehta hai, Task 6 ke saath mila kar likho
 
 **Done jab:** bina valid token ke `/parse` 401 deta hai (agar login rakha), aur koi nakli security screen nahi bachi.
 
@@ -411,18 +411,18 @@ mobile/src/
 **Masla:** `/parse` par rate limit, CORS rules, size limit nahi. Model `joblib` (pickle) hai aur bina checksum load hoti hai. B24: release APK me `http://` block ho sakta hai. Production me "server address" Settings me khula hai. Dependency scan nahi.
 
 **Checklist:**
-- [ ] FastAPI: rate limit, CORS allow-list, body size limit, security headers
-- [ ] Input validation: text length (2000 pehle se), items count cap
-- [ ] Model load par SHA256 verify, sirf trusted path se
-- [ ] Secrets sirf env/secret manager me. CI me `gitleaks`
-- [ ] Production me sirf HTTPS (reverse proxy + TLS). `usesCleartextTraffic` sirf dev profile me
-- [ ] Release APK par `http://` ka behaviour asli device par verify karo
-- [ ] Production build me "server address" setting chhupao (dev/staging only)
-- [ ] Android: R8/ProGuard on (`expo-build-properties`), `allowBackup` faisla, debug logs band
-- [ ] Certificate pinning: abhi nahi lagayenge. Kyun, ye `docs/SECURITY.md` me likho. Apna domain ho to dobara dekhenge
-- [ ] `pip-audit` + `pnpm audit` CI me
-- [ ] Logs me customer naam/phone nahi
-- [ ] `docs/SECURITY.md`: chhota threat model (kya chori ho sakta hai, kaise rokenge)
+- [x] FastAPI: rate limit, CORS allow-list, body size limit, security headers
+- [x] Input validation: text length (2000 pehle se), items count cap
+- [x] Model load par SHA256 verify, sirf trusted path se
+- [x] Secrets sirf env/secret manager me. CI me `gitleaks`
+- [x] Production me sirf HTTPS (reverse proxy + TLS). `usesCleartextTraffic` sirf dev profile me
+- [ ] Release APK par `http://` ka behaviour asli device par verify karo _(phone par baqi)_
+- [x] Production build me "server address" setting chhupao (dev/staging only)
+- [x] Android: R8/ProGuard on (`expo-build-properties`), `allowBackup` faisla, debug logs band
+- [x] Certificate pinning: abhi nahi lagayenge. Kyun, ye `docs/SECURITY.md` me likho. Apna domain ho to dobara dekhenge
+- [x] `pip-audit` + `pnpm audit` CI me
+- [x] Logs me customer naam/phone nahi
+- [x] `docs/SECURITY.md`: chhota threat model (kya chori ho sakta hai, kaise rokenge)
 
 **Done jab:** security checklist docs me ho aur release APK HTTPS API se chale.
 
@@ -434,14 +434,14 @@ mobile/src/
 **Masla:** `parseSentence` (`src/data/api/client.ts`) me timeout, cancel, retry nahi. Error sirf `Parse failed: 500`. Response ki shape check nahi hoti, galat shape par crash. Internet status pata nahi chalta. `testApiConnection` ka `clearTimeout` error par nahi chalta.
 
 **Checklist:**
-- [ ] `apiClient`: timeout, `AbortController` (screen band = request cancel), retry with backoff (sirf safe requests)
-- [ ] Error types: Offline, Timeout, Server, Auth, RateLimited
-- [ ] Response validation (zod). Shape galat ho to saaf error
-- [ ] Connectivity hook `useOnline()` (`expo-network`)
-- [ ] 429/503 par `Retry-After` handle
-- [ ] Backend `/v1/parse` (purana path alias) + request-id header
-- [ ] `testApiConnection` ka timer `finally` me clear
-- [ ] Tests: timeout, offline, bad JSON, 500, 429
+- [x] `apiClient`: timeout, `AbortController` (screen band = request cancel), retry with backoff (sirf safe requests)
+- [x] Error types: Offline, Timeout, Server, Auth, RateLimited
+- [x] Response validation (zod). Shape galat ho to saaf error
+- [x] Connectivity hook `useOnline()` (`expo-network`)
+- [x] 429/503 par `Retry-After` handle
+- [x] Backend `/v1/parse` (purana path alias) + request-id header
+- [x] `testApiConnection` ka timer `finally` me clear
+- [x] Tests: timeout, offline, bad JSON, 500, 429
 
 **Done jab:** internet band karke button dabao to crash nahi, saaf message aaye.
 
@@ -453,12 +453,12 @@ mobile/src/
 **Masla:** B18: voice bill ke liye server zaroori hai. Dukaan me internet ya server na ho to voice bekaar. "Offline first" abhi sirf database ke liye sach hai.
 
 **Checklist:**
-- [ ] ⚠️ D6: rule-based TypeScript parser (v1) ya on-device ML
-- [ ] `ParserStrategy` interface: `ServerParser`, `OfflineParser`
-- [ ] `parse_number`, `UNIT_LEX`, `FACTOR`, `add_calculations` (`vocab.py`) TypeScript me port. Dono taraf same test fixtures (shared JSON)
-- [ ] Offline parser ka result hamesha review ke saath (confidence kam)
-- [ ] Phone ki STT offline language pack ka check (kuch phones par ur-PK offline nahi hoti)
-- [ ] Server wapas aaye to utterance queue sync (Task 17 se joro)
+- [x] ⚠️ D6: rule-based TypeScript parser (v1) ya on-device ML
+- [x] `ParserStrategy` interface: `ServerParser`, `OfflineParser`
+- [x] `parse_number`, `UNIT_LEX`, `FACTOR`, `add_calculations` (`vocab.py`) TypeScript me port. Dono taraf same test fixtures (shared JSON)
+- [x] Offline parser ka result hamesha review ke saath (confidence kam)
+- [ ] Phone ki STT offline language pack ka check _(docs/OFFLINE.md, phone par baqi)_ (kuch phones par ur-PK offline nahi hoti)
+- [ ] Server wapas aaye to utterance queue sync (Task 17 se joro) _(Task 17 me)_
 
 **Done jab:** airplane mode me "do kilo ata 40 rupee" ka bill ban jaye.
 
