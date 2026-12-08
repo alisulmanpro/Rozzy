@@ -19,6 +19,8 @@ from rozzy_nlu import MODEL_NAME, MODEL_VERSION, load_model, predict, sha256_of
 
 from .observability import (EVENT_NAMES, MAX_EVENTS_PER_REQUEST, METRICS, METRICS_TOKEN, ObservabilityMiddleware,
                             clean_event, init_sentry, setup_logging)
+from .sync import db as sync_db
+from .sync.routes import router as sync_router
 from .security import CORS_ORIGINS, SecurityMiddleware
 
 DEFAULT_MODEL = pathlib.Path(__file__).resolve().parents[2] / "nlu" / "models" / MODEL_NAME
@@ -37,6 +39,8 @@ async def lifespan(app: FastAPI):
     if not MODEL_PATH.exists():
         raise RuntimeError(f"Model not found: {MODEL_PATH}. Run `python nlu/scripts/train.py` first.")
     # load_model checks the file against <name>.sha256 and refuses a changed or half-copied model
+    if os.getenv("ROZZY_AUTO_CREATE_TABLES", "1") == "1" and not PRODUCTION:
+        sync_db.init_dev_database()
     _state["model"] = load_model(MODEL_PATH)
     _state["sha256"] = sha256_of(MODEL_PATH)
     yield
@@ -125,3 +129,4 @@ def metrics(authorization: str = Header(default="")):
 # the old paths stay, the app moves to /v1
 app.include_router(router)
 app.include_router(router, prefix="/v1")
+app.include_router(sync_router, prefix="/v1")

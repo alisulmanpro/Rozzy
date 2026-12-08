@@ -18,6 +18,8 @@ import uuid
 from collections import defaultdict, deque
 
 MAX_BODY_BYTES = int(os.getenv("ROZZY_MAX_BODY_BYTES", "8192"))
+# a sync push is up to 100 records (a bill with its items is a few KB each)
+MAX_SYNC_BODY_BYTES = int(os.getenv("ROZZY_MAX_SYNC_BODY_BYTES", "524288"))
 RATE_LIMIT = int(os.getenv("ROZZY_RATE_LIMIT", "60"))
 RATE_WINDOW_S = 60.0
 TRUST_PROXY = os.getenv("ROZZY_TRUST_PROXY", "") == "1"
@@ -84,6 +86,7 @@ class SecurityMiddleware:
             return
 
         headers = dict(scope["headers"])
+        max_body = MAX_SYNC_BODY_BYTES if scope["path"].endswith("/sync/push") and self.max_body == MAX_BODY_BYTES else self.max_body
         request_id = headers.get(b"x-request-id", b"").decode("latin-1")[:64] or uuid.uuid4().hex
         base = [(b"x-request-id", request_id.encode("latin-1", "ignore"))]
         id_header = {"request_id": request_id}
@@ -95,7 +98,7 @@ class SecurityMiddleware:
 
         # 1. body size: refuse by Content-Length first, then count the bytes that really arrive
         declared = headers.get(b"content-length")
-        if declared is not None and declared.isdigit() and int(declared) > self.max_body:
+        if declared is not None and declared.isdigit() and int(declared) > max_body:
             await _send_json(send_with_headers, 413, {"detail": "request too large", **id_header})
             return
 
@@ -115,7 +118,7 @@ class SecurityMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > self.max_body:
+                if received > max_body:
                     too_big = True
                     return {"type": "http.request", "body": b"", "more_body": False}
             return message
