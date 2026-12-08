@@ -9,6 +9,7 @@ import { useSessionActions } from '@/state/useSessionActions';
 import type { Shop } from '@/domain/records';
 
 import DeveloperCard from './components/DeveloperCard';
+import CloudCard from './components/CloudCard';
 import PrivacyCard from './components/PrivacyCard';
 import ServerCard from './components/ServerCard';
 
@@ -124,6 +125,8 @@ export default function SettingsScreen() {
             <Text style={styles.printerStatus}>Offline ready (Phase 2)</Text>
           </View>
         </Card>
+
+        <CloudCard />
 
         <PrivacyCard />
 

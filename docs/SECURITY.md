@@ -7,6 +7,10 @@ Short threat model for Rozzy v1. Honest about what is **not** protected.
 - A FastAPI server that only turns a sentence into items. It stores nothing and has no user data.
 
 ## Decisions
+- **Shop token (Task 17).** Cloud backup has no accounts either: the first phone registers the shop and gets a random
+  token. It is kept in `expo-secure-store` on the phone and only its SHA-256 hash on the server. Anyone with the code
+  (`<shop id>.<token>`) can read that shop's cloud copy, so it is shown only on request. This is the "tokens in
+  secure-store" part; there is still no JWT or user login.
 - **D3 — no login in v1.** The shop lives on one phone, so there is nobody to log in *to*. The old phone + OTP
   screen checked nothing, so it was removed: a fake login only looks secure. `LoginScreen` is now a plain
   "open shop" screen. Because there is no account there are **no tokens** (nothing to put in `expo-secure-store`)

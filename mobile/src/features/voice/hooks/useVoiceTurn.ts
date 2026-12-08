@@ -116,6 +116,7 @@ export function useVoiceTurn(dispatch: Dispatch<VoiceEvent>, speak: Speak, mount
         return;
       }
 
+      useCartStore.getState().noteHeard(sentence);
       const catalogue = await products.list('');
       if (stale()) return;
       if (offlineAnswer) {

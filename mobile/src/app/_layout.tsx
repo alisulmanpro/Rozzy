@@ -9,6 +9,7 @@ import { Poppins_500Medium } from '@expo-google-fonts/poppins/500Medium';
 import { Poppins_600SemiBold } from '@expo-google-fonts/poppins/600SemiBold';
 import { Poppins_700Bold } from '@expo-google-fonts/poppins/700Bold';
 import { useFonts } from 'expo-font';
+import * as Network from 'expo-network';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -53,6 +54,28 @@ function CrashGuard({ children }: { children: ReactNode }) {
 /** Starts crash reporting when the shopkeeper has not opted out, and sends the event buffer every 30 s. */
 function useMonitoring() {
   const { telemetry } = useServices();
+  const { cloud } = useServices();
+  // Task 17: sync in the background. Quietly, on wifi (a sync can be big; "Abhi sync karein" works on any network).
+  useEffect(() => {
+    const run = async () => {
+      try {
+        const status = await cloud.status();
+        if (!status.enabled) return;
+        const net = await Network.getNetworkStateAsync();
+        if (net.isConnected && net.type !== Network.NetworkStateType.CELLULAR) await cloud.syncNow();
+      } catch {
+        // offline or the server is away: the next round tries again
+      }
+    };
+    void run();
+    const timer = setInterval(() => void run(), 5 * 60_000);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && void run());
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [cloud]);
+
   useEffect(() => {
     let active = true;
     void telemetry.isEnabled().then((on) => {

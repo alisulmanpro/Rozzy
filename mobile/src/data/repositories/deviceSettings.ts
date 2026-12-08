@@ -27,3 +27,27 @@ export async function setTelemetryEnabled(enabled: boolean): Promise<void> {
     ),
   );
 }
+
+/** Sharing scrubbed voice sentences for retraining the model (Task 17). OFF until the shopkeeper says yes. */
+const TRAINING_KEY = 'training_consent';
+
+export async function getTrainingConsent(): Promise<boolean> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{ setting_value: string }>(
+    'SELECT setting_value FROM device_settings WHERE setting_key = ?',
+    TRAINING_KEY,
+  );
+  return row?.setting_value === '1';
+}
+
+export async function setTrainingConsent(enabled: boolean): Promise<void> {
+  const db = await getDatabase();
+  await enqueueWrite(() =>
+    db.runAsync(
+      'INSERT OR REPLACE INTO device_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)',
+      TRAINING_KEY,
+      enabled ? '1' : '0',
+      new Date().toISOString(),
+    ),
+  );
+}

@@ -111,17 +111,29 @@ export async function createBill(
           ? 'partial'
           : 'udhaar';
 
-    const numberRow = await db.getFirstAsync<{ next_number: number }>(
-      `SELECT COALESCE(MAX(CAST(bill_number AS INTEGER)), 0) + 1
-       AS next_number
-       FROM bills
-       WHERE shop_id = ?`,
-      shopId,
-    );
+    // Task 17: the phone that made the shop numbers 001, 002 ...; a phone that joined later numbers K3-001, K3-002 ...
+    // (its own short code), so two phones never make the same bill number while offline.
+    const code = (
+      await db.getFirstAsync<{ value: string }>("SELECT value FROM sync_config WHERE key = 'device_code'")
+    )?.value;
+    const numberRow = code
+      ? await db.getFirstAsync<{ next_number: number }>(
+          `SELECT COALESCE(MAX(CAST(SUBSTR(bill_number, ?) AS INTEGER)), 0) + 1 AS next_number
+           FROM bills WHERE shop_id = ? AND bill_number LIKE ? ESCAPE '\\'`,
+          code.length + 2,
+          shopId,
+          `${code}-%`,
+        )
+      : await db.getFirstAsync<{ next_number: number }>(
+          `SELECT COALESCE(MAX(CAST(bill_number AS INTEGER)), 0) + 1
+           AS next_number
+           FROM bills
+           WHERE shop_id = ?`,
+          shopId,
+        );
 
-    const billNumber = String(
-      numberRow?.next_number ?? 1,
-    ).padStart(3, '0');
+    const serial = String(numberRow?.next_number ?? 1).padStart(3, '0');
+    const billNumber = code ? `${code}-${serial}` : serial;
 
     await db.runAsync(
       `INSERT INTO bills (

@@ -11,9 +11,11 @@ export default function PrivacyCard() {
   const { colors } = useTheme();
   const { telemetry } = useServices();
   const [enabled, setEnabled] = useState(true);
+  const [training, setTraining] = useState(false);
 
   useEffect(() => {
     telemetry.isEnabled().then(setEnabled).catch(() => {});
+    telemetry.isTrainingConsent().then(setTraining).catch(() => {});
   }, [telemetry]);
 
   const change = (value: boolean) => {
@@ -21,7 +23,13 @@ export default function PrivacyCard() {
     void telemetry.setEnabled(value).catch(() => setEnabled(!value));
   };
 
+  const changeTraining = (value: boolean) => {
+    setTraining(value);
+    void telemetry.setTrainingConsent(value).catch(() => setTraining(!value));
+  };
+
   return (
+    <>
     <Card style={styles.card}>
       <View style={styles.text}>
         <Text style={styles.title}>Anonymous usage data</Text>
@@ -36,6 +44,22 @@ export default function PrivacyCard() {
         trackColor={{ true: colors.violet, false: colors.borderInput }}
       />
     </Card>
+    <Card style={styles.card}>
+      <View style={styles.text}>
+        <Text style={styles.title}>Rozzy ko behtar banane mein madad</Text>
+        <Text style={styles.body}>
+          Bill banne par aap ki boli hui line (naam aur phone number hata kar) bheji jaye taake Rozzy aap ki zubaan behtar samjhe.
+          Cloud backup chalu ho tab hi kaam karta hai. Default band hai.
+        </Text>
+      </View>
+      <Switch
+        value={training}
+        onValueChange={changeTraining}
+        accessibilityLabel="Boli hui lines training ke liye bhejna"
+        trackColor={{ true: colors.violet, false: colors.borderInput }}
+      />
+    </Card>
+    </>
   );
 }
 

@@ -8,7 +8,7 @@ export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
 export type RequestOptions = {
   url: string;
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'DELETE';
   body?: unknown;
   /** Give up on one attempt after this long. */
   timeoutMs?: number;
@@ -18,6 +18,8 @@ export type RequestOptions = {
   retries?: number;
   idempotent?: boolean;
   requestId?: string;
+  /** The shop token for /v1/sync (Task 17). Sent as `Authorization: Bearer ...`. */
+  bearer?: string;
   fetchImpl?: FetchLike;
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
@@ -48,6 +50,7 @@ async function attemptOnce(o: RequestOptions): Promise<unknown> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (o.body !== undefined) headers['Content-Type'] = 'application/json';
     if (o.requestId) headers['X-Request-ID'] = o.requestId;
+    if (o.bearer) headers.Authorization = `Bearer ${o.bearer}`;
 
     let res: Response;
     try {
@@ -72,6 +75,7 @@ async function attemptOnce(o: RequestOptions): Promise<unknown> {
       });
     }
 
+    if (res.status === 204) return null;
     try {
       return await res.json();
     } catch {

@@ -3,9 +3,11 @@
 // v4 (Task 6/20): bills.client_bill_id (one bill per Save tap), bill cancel,
 // payments allocated to bills, cart draft, more indexes. See migrations/.
 //
+// v5 (Task 17/20): cloud sync. A change outbox filled by triggers (no repository had to change). See migrations/005.
+//
 // INITIAL_SCHEMA_SQL is always the LATEST schema: a fresh install gets it directly.
 // An old database is moved up step by step by the files in migrations/.
-export const DATABASE_VERSION = 4;
+export const DATABASE_VERSION = 5;
 
 // Shared by the fresh schema and migration 004, so both are the same.
 export const V4_SQL = `
@@ -41,6 +43,56 @@ CREATE TABLE cart_drafts (
   updated_at TEXT NOT NULL,
   FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE
 );
+`;
+
+// Task 17: every write the cloud must know about is noted by a trigger, in the same transaction as the write.
+// The outbox holds only WHAT changed (entity + id). The data is read when it is sent, so a bill is sent with all its
+// items. Nothing is noted while sync is off, or while sync itself writes pulled data (no echo back to the server).
+const SYNC_ON = `NOT EXISTS (SELECT 1 FROM sync_applying)
+  AND EXISTS (SELECT 1 FROM sync_config WHERE key = 'enabled' AND value = '1')`;
+// products and customers are "last edit wins". Sales also touch products.updated_at, so the time of the last real EDIT
+// is kept apart in sync_meta (otherwise a sale would make a phone look newer than an edit made on the other phone).
+const note = (name: string, event: string, table: string, entity: string, when = SYNC_ON, meta = false) => `
+CREATE TRIGGER ${name} AFTER ${event} ON ${table}
+WHEN ${when}
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('${entity}', NEW.id);${
+    meta ? `\n  INSERT OR REPLACE INTO sync_meta (entity, entity_id, edited_at) VALUES ('${entity}', NEW.id, NEW.updated_at);` : ''
+  }
+END;`;
+
+export const V5_SQL = `
+CREATE TABLE sync_outbox (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  entity TEXT NOT NULL,
+  entity_id TEXT NOT NULL
+);
+
+CREATE TABLE sync_applying (
+  flag INTEGER NOT NULL
+);
+
+-- sync's own settings (own table: the triggers must work even on a database that is mid-upgrade)
+CREATE TABLE sync_meta (
+  entity TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  edited_at TEXT NOT NULL,
+  PRIMARY KEY (entity, entity_id)
+);
+
+CREATE TABLE sync_config (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL
+);
+${note('sync_products_insert', 'INSERT', 'products', 'product', SYNC_ON, true)}
+${note('sync_products_update', 'UPDATE OF name, aliases_json, barcode, unit, price_paisa, low_stock_milli, is_active', 'products', 'product', SYNC_ON, true)}
+${note('sync_customers_insert', 'INSERT', 'customers', 'customer', SYNC_ON, true)}
+${note('sync_customers_update', 'UPDATE OF name, phone', 'customers', 'customer', SYNC_ON, true)}
+${note('sync_bills_insert', 'INSERT', 'bills', 'bill')}
+${note('sync_bills_cancel', 'UPDATE OF bill_status', 'bills', 'bill', `${SYNC_ON} AND NEW.bill_status = 'cancelled' AND OLD.bill_status <> 'cancelled'`)}
+${note('sync_ledger_insert', 'INSERT', 'customer_ledger', 'customer_ledger')}
+${note('sync_payments_insert', 'INSERT', 'bill_payments', 'bill_payment')}
+${note('sync_stock_insert', 'INSERT', 'stock_movements', 'stock_movement')}
 `;
 
 export const INITIAL_SCHEMA_SQL = `
@@ -225,4 +277,4 @@ CREATE INDEX idx_stock_movements_bill
 
 CREATE INDEX idx_customer_ledger_customer
   ON customer_ledger(shop_id, customer_id, created_at);
-${V4_SQL}`;
+${V4_SQL}${V5_SQL}`;

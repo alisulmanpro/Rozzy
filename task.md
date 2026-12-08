@@ -517,17 +517,17 @@ mobile/src/
 **Masla:** sab data sirf phone me hai. Phone gaya to sab gaya. Roadmap me Postgres, sync aur retraining flywheel likhe hain par bane nahi.
 
 **Checklist:**
-- [ ] Faisla: cloud me kya jaye (bills, customers, products) aur har shop ka alag data
-- [ ] Local schema sync-ready: `updated_at`, `deleted_at` (tombstone), `device_id`, `sync_state`, outbox table
-- [ ] Backend: PostgreSQL + Alembic migrations, per-shop isolation
-- [ ] Sync API: `POST /v1/sync/push`, `GET /v1/sync/pull?since=`. Idempotent (UUID), batch, resumable
-- [ ] Conflict rules: bills/ledger append-only (conflict nahi). Product/customer edit: last-write-wins. Stock `stock_movements` ke jod se
-- [ ] Background sync (schedule + "abhi sync karo"), wifi/battery rules
-- [ ] Data flywheel: bola hua text + shopkeeper ka confirm kiya hua final bill (consent, naam/phone hata kar) → `training_samples`. Export script → retrain
-- [ ] Consent screen + opt-out
-- [ ] Tests: 2 devices, offline edits, ek hi push do baar
+- [x] Faisla: cloud me kya jaye (bills, customers, products) aur har shop ka alag data
+- [x] Local schema sync-ready _(outbox + triggers, `sync_meta`; deleted_at/sync_state ki jagah outbox, docs/SYNC.md)_
+- [x] Backend: PostgreSQL + Alembic migrations, per-shop isolation
+- [x] Sync API: `POST /v1/sync/push`, `GET /v1/sync/pull?since=`. Idempotent (UUID), batch, resumable
+- [x] Conflict rules: bills/ledger append-only (conflict nahi). Product/customer edit: last-write-wins. Stock `stock_movements` ke jod se
+- [x] Background sync (schedule + "abhi sync karo"), wifi rule _(battery rule nahi, expo-battery chahiye)_
+- [x] Data flywheel: bola hua text + shopkeeper ka confirm kiya hua final bill (consent, naam/phone hata kar) → `training_samples`. Export script → retrain
+- [x] Consent screen + opt-out
+- [x] Tests: 2 devices, offline edits, ek hi push do baar
 
-**Done jab:** 2 phones same shop me edit karke sync karein, koi bill duplicate ya gum na ho.
+**Done jab:** 2 phones same shop me edit karke sync karein, koi bill duplicate ya gum na ho. _(test me ho gaya; asli server + 2 asli phones par Ali ko dekhna baqi: docs/SYNC.md)_
 
 ---
 

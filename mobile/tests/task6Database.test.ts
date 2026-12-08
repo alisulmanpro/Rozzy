@@ -262,7 +262,7 @@ describe('migration runner', () => {
   };
 
   it('has one step per version up to the latest', () => {
-    expect(MIGRATIONS.map((m) => m.version)).toEqual([2, 3, 4]);
+    expect(MIGRATIONS.map((m) => m.version)).toEqual([2, 3, 4, 5]);
     expect(MIGRATIONS[MIGRATIONS.length - 1].version).toBe(DATABASE_VERSION);
   });
 
@@ -280,7 +280,7 @@ describe('migration runner', () => {
     await migrateDatabase(adapter as never, { backup });
 
     expect(backup).toHaveBeenCalledWith(3);
-    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(4);
+    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(DATABASE_VERSION);
     expect(db.prepare('SELECT client_bill_id, cancelled_at FROM bills').get()).toEqual({
       client_bill_id: null,
       cancelled_at: null,
