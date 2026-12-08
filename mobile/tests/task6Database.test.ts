@@ -1,23 +1,23 @@
 /**
  * Task 6: safe database writes, against a REAL SQLite (node:sqlite) with the real schema.
  */
-import { getDatabase } from '@/core/database/database';
-import { MIGRATIONS, migrateDatabase } from '@/core/database/migrations';
-import { cancelBill, createBill, listBills } from '@/core/database/repositories/billRepository';
-import { clearCartDraft, loadCartDraft, saveCartDraft } from '@/core/database/repositories/cartDraftRepository';
+import { getDatabase } from '@/data/db/database';
+import { MIGRATIONS, migrateDatabase } from '@/data/db/migrations';
+import { cancelBill, createBill, listBills } from '@/data/repositories/billRepository';
+import { clearCartDraft, loadCartDraft, saveCartDraft } from '@/data/repositories/cartDraftRepository';
 import {
   getCustomerBalancePaisa,
   recordCustomerPayment,
-} from '@/core/database/repositories/customerLedgerRepository';
-import { listCustomers } from '@/core/database/repositories/customerRepository';
+} from '@/data/repositories/customerLedgerRepository';
+import { listCustomers } from '@/data/repositories/customerRepository';
 import {
   endSession,
   getActiveShop,
   getSavedShop,
   startSession,
-} from '@/core/database/repositories/shopRepository';
-import { DATABASE_VERSION, INITIAL_SCHEMA_SQL } from '@/core/database/schema';
-import { enqueueWrite, likeContains } from '@/core/database/writeQueue';
+} from '@/data/repositories/shopRepository';
+import { DATABASE_VERSION, INITIAL_SCHEMA_SQL } from '@/data/db/schema';
+import { enqueueWrite, likeContains } from '@/data/db/writeQueue';
 
 import { schemaAtV3 } from './helpers/schemas';
 import { createExpoDbAdapter, openMemoryDb, type RawDb } from './helpers/sqlite';
@@ -26,7 +26,7 @@ jest.mock('expo-crypto', () => ({
   randomUUID: () => require('crypto').randomUUID(),
 }));
 
-jest.mock('@/core/database/database', () => ({
+jest.mock('@/data/db/database', () => ({
   getDatabase: jest.fn(),
 }));
 

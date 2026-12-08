@@ -8,8 +8,8 @@ import {
   joinUtterances,
   pickRecognitionLanguage,
   splitEndWord,
-} from '@/features/voice/voiceSession';
-import { describeRecognitionError } from '@/features/voice/voiceErrors';
+} from '@/domain/voice/voiceSession';
+import { describeRecognitionError } from '@/domain/voice/voiceErrors';
 import { pickVoice, type VoiceChoice } from '@/features/voice/voiceTts';
 
 describe('splitEndWord', () => {

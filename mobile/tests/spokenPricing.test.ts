@@ -13,9 +13,9 @@ import {
   parseMoneyText,
   previewCart,
   releaseFixedTotal,
-} from '@/features/billing/cart';
-import { matchParsedItemToProduct } from '@/shared/utils/productMatcher';
-import { buildPendingItem, describePendingItem } from '@/shared/utils/voiceCart';
+} from '@/domain/cart';
+import { matchParsedItemToProduct } from '@/domain/productMatcher';
+import { buildPendingItem, describePendingItem } from '@/domain/voiceCart';
 
 import { makeParsedItem, makeProduct } from './helpers/fixtures';
 

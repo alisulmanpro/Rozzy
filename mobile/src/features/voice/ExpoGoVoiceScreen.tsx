@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { voicePalette } from '@/shared/theme';
 
 export default function ExpoGoVoiceScreen() {
   return (
@@ -37,7 +38,7 @@ export default function ExpoGoVoiceScreen() {
 
 const styles = StyleSheet.create({
   safeArea: {
-    backgroundColor: '#080522',
+    backgroundColor: voicePalette.gradient[1],
     flex: 1,
   },
   container: {
@@ -51,28 +52,28 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   title: {
-    color: '#FFFFFF',
+    color: voicePalette.text,
     fontSize: 25,
     fontWeight: '700',
     marginBottom: 16,
     textAlign: 'center',
   },
   description: {
-    color: '#FFFFFF',
+    color: voicePalette.text,
     fontSize: 16,
     fontWeight: '600',
     marginBottom: 12,
     textAlign: 'center',
   },
   detail: {
-    color: '#C7C3DC',
+    color: voicePalette.grey,
     fontSize: 14,
     lineHeight: 22,
     textAlign: 'center',
   },
   button: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: voicePalette.text,
     borderRadius: 12,
     marginTop: 32,
     paddingHorizontal: 36,
@@ -82,7 +83,7 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   buttonText: {
-    color: '#080522',
+    color: voicePalette.gradient[1],
     fontSize: 15,
     fontWeight: '700',
   },

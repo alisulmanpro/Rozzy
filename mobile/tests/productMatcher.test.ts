@@ -1,5 +1,5 @@
-import { matchParsedItemToProduct, normalizeName } from '@/shared/utils/productMatcher';
-import type { ProductRecord } from '@/core/database/repositories/productRepository';
+import { matchParsedItemToProduct, normalizeName } from '@/domain/productMatcher';
+import type { ProductRecord } from '@/data/repositories/productRepository';
 
 import { makeParsedItem } from './helpers/fixtures';
 

@@ -1,93 +1,72 @@
-import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Image, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 
-import { getActiveShop } from '@/core/database/repositories/shopRepository';
-import {
-  getDashboardSummary,
-  type DashboardSummary,
-} from '@/core/database/repositories/dashboardRepository';
-import BillCard from '@/shared/components/BillCard';
-import Card from '@/shared/components/Card';
-import Screen from '@/shared/components/Screen';
-import {
-  colors,
-  fonts,
-  fontSizes,
-  fontWeights,
-  radii,
-  spacing,
-} from '@/shared/theme';
+import { BillCard, Card, EmptyState, ErrorState, LoadingList, Screen } from '@/shared/ui';
+import { useDataVersion } from '@/state/dataVersion';
+import { fontSizes, fontWeights, fonts, makeStyles, radii, spacing, useTheme } from '@/shared/theme';
 import { formatPaisa } from '@/domain/money';
+import { useServices } from '@/data/ServicesProvider';
+import type { DashboardSummary } from '@/domain/records';
 
 const logoSource = require('../../../assets/rozzy-logo.png');
 
 export default function HomeScreen() {
+  const services = useServices();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [shopName, setShopName] = useState('');
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const loadDashboard = useCallback(async (showLoader = true) => {
-    if (showLoader) {
-      setIsLoading(true);
-    } else {
-      setRefreshing(true);
-    }
+  // Task 8: read again only when bills, customers or the shop changed (or on pull / retry)
+  const bills = useDataVersion('bills');
+  const customersVersion = useDataVersion('customers');
+  const shopVersion = useDataVersion('shop');
+  const [reloadCount, setReloadCount] = useState(0);
+  const loadDashboard = useCallback(() => setReloadCount((n) => n + 1), []);
 
-    setLoadError(null);
-
-    try {
-      const shop = await getActiveShop();
-
-      if (!shop) {
-        router.replace('/shop-setup');
-        return;
-      }
-
-      const dashboardData = await getDashboardSummary();
-
-      setShopName(shop.name);
-      setSummary(dashboardData);
-    } catch (error) {
-      setLoadError(
-        error instanceof Error
-          ? error.message
-          : 'Dashboard ki maloomat load nahi ho sakin.',
-      );
-    } finally {
-      setIsLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      void loadDashboard();
-    }, [loadDashboard]),
-  );
+  useEffect(() => {
+    let active = true;
+    services.shops
+      .getActive()
+      .then(async (shop) => {
+        if (!shop) {
+          router.replace('/shop-setup');
+          return;
+        }
+        const data = await services.dashboard.summary();
+        if (!active) return;
+        setShopName(shop.name);
+        setSummary(data);
+        setLoadError(null);
+      })
+      .catch((error: unknown) => {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Dashboard ki maloomat load nahi ho sakin.');
+      })
+      .finally(() => {
+        if (!active) return;
+        setIsLoading(false);
+        setRefreshing(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [services, bills, customersVersion, shopVersion, reloadCount]);
 
   const handleRefresh = () => {
-    void loadDashboard(false);
+    setRefreshing(true);
+    loadDashboard();
   };
 
   if (isLoading) {
     return (
       <Screen edges={['top']}>
         <View style={styles.stateContainer}>
-          <ActivityIndicator size="large" color={colors.violet} />
-          <Text style={styles.stateText}>Dukaan load ho rahi hai...</Text>
+          <LoadingList rows={4} />
         </View>
       </Screen>
     );
@@ -97,14 +76,7 @@ export default function HomeScreen() {
     return (
       <Screen edges={['top']}>
         <View style={styles.stateContainer}>
-          <Text style={styles.errorTitle}>Dashboard load nahi ho saka</Text>
-          <Text style={styles.stateText}>{loadError}</Text>
-          <Pressable
-            onPress={() => void loadDashboard()}
-            accessibilityRole="button"
-          >
-            <Text style={styles.retryText}>Dobara koshish karein</Text>
-          </Pressable>
+          <ErrorState title="Dashboard load nahi ho saka" message={loadError} onRetry={loadDashboard} />
         </View>
       </Screen>
     );
@@ -136,7 +108,7 @@ export default function HomeScreen() {
         </View>
 
         <Card style={styles.saleCard}>
-          <Text style={styles.saleLabel}>Aaj ki sale</Text>
+          <Text style={styles.saleLabel} accessibilityLabel={`Aaj ki sale ${formatPaisa(summary.saleTotalPaisa)}`}>Aaj ki sale</Text>
           <Text style={styles.saleTotal}>
             {formatPaisa(summary.saleTotalPaisa)}
           </Text>
@@ -172,13 +144,13 @@ export default function HomeScreen() {
         <Pressable
           onPress={() => router.push('/bill')}
           accessibilityRole="button"
-          accessibilityLabel="Naya Bill"
+          accessibilityLabel="Naya bill banayein"
           style={({ pressed }) => [
             styles.newBillButton,
             pressed && styles.pressed,
           ]}
         >
-          <Ionicons name="mic" size={26} color={colors.white} />
+          <Ionicons name="mic" size={26} color={colors.textOnAccent} />
           <Text style={styles.newBillLabel}>Naya Bill</Text>
         </Pressable>
 
@@ -187,7 +159,8 @@ export default function HomeScreen() {
           <Pressable
             onPress={() => router.navigate('/bills')}
             accessibilityRole="button"
-            hitSlop={8}
+            accessibilityLabel="Saare bills dekhein"
+            hitSlop={12}
           >
             <Text style={styles.sectionLink}>Sab dekhein</Text>
           </Pressable>
@@ -199,10 +172,7 @@ export default function HomeScreen() {
               <BillCard key={bill.id} bill={bill} />
             ))
           ) : (
-            <Text style={styles.emptyBills}>
-              Abhi koi bill nahi hai. Naya bill banane ke baad woh yahan
-              nazar aayega.
-            </Text>
+            <EmptyState icon="receipt-outline" title="Abhi koi bill nahi" message="Naya bill banane ke baad woh yahan nazar aayega." />
           )}
         </View>
       </ScrollView>
@@ -210,42 +180,9 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    gap: 0,
-    paddingBottom: spacing.xxl,
-  },
-
-  stateContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-    gap: spacing.md,
-  },
-
-  stateText: {
-    color: colors.textCaption,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.small,
-    textAlign: 'center',
-  },
-
-  errorTitle: {
-    color: colors.ink,
-    fontFamily: fonts.heading,
-    fontSize: fontSizes.bodyLarge,
-    fontWeight: fontWeights.semibold,
-    textAlign: 'center',
-  },
-
-  retryText: {
-    color: colors.violetLink,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.small,
-    fontWeight: fontWeights.semibold,
-  },
-
+const useStyles = makeStyles((colors, shadows) => ({
+  content: { gap: 0, paddingBottom: spacing.xxl },
+  stateContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
   header: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -253,85 +190,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.sm,
   },
-
-  logo: {
-    borderRadius: radii.sm,
-    height: 44,
-    width: 44,
-  },
-
-  headerText: {
-    flex: 1,
-    gap: 1,
-  },
-
-  greeting: {
-    color: colors.textCaption,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.caption,
-  },
-
+  logo: { borderRadius: radii.sm, height: 44, width: 44 },
+  headerText: { flex: 1, gap: 1 },
+  greeting: { color: colors.textCaption, fontFamily: fonts.body, fontSize: fontSizes.caption },
   shopName: {
     color: colors.ink,
     fontFamily: fonts.heading,
     fontSize: fontSizes.bodyLarge + 2,
     fontWeight: fontWeights.semibold,
   },
-
-  saleCard: {
-    borderRadius: radii.xxl,
-    gap: 14,
-    marginTop: spacing.xl,
-    padding: spacing.xl,
-  },
-
+  saleCard: { borderRadius: radii.xxl, gap: 14, marginTop: spacing.xl, padding: spacing.xl },
   saleLabel: {
     color: colors.textSecondary,
     fontFamily: fonts.body,
     fontSize: fontSizes.small,
     fontWeight: fontWeights.medium,
   },
-
-  saleTotal: {
-    color: colors.ink,
-    fontFamily: fonts.heading,
-    fontSize: 36,
-    fontWeight: fontWeights.bold,
-  },
-
-  statsRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-
-  statChip: {
-    borderRadius: radii.md,
-    flex: 1,
-    gap: 2,
-    padding: spacing.md,
-  },
-
-  statChipViolet: {
-    backgroundColor: colors.violetTint,
-  },
-
-  statChipOrange: {
-    backgroundColor: colors.orangeTint,
-  },
-
-  statLabel: {
-    fontFamily: fonts.body,
-    fontSize: 12,
-  },
-
-  statLabelViolet: {
-    color: colors.violetDeep,
-  },
-
-  statLabelOrange: {
-    color: colors.orangeText,
-  },
-
+  saleTotal: { color: colors.ink, fontFamily: fonts.heading, fontSize: 36, fontWeight: fontWeights.bold },
+  statsRow: { flexDirection: 'row', gap: spacing.md },
+  statChip: { borderRadius: radii.md, flex: 1, gap: 2, padding: spacing.md },
+  statChipViolet: { backgroundColor: colors.violetTint },
+  statChipOrange: { backgroundColor: colors.orangeTint },
+  statLabel: { fontFamily: fonts.body, fontSize: 12 },
+  statLabelViolet: { color: colors.violetDeep },
+  statLabelOrange: { color: colors.orangeText },
   statValue: {
     color: colors.ink,
     fontFamily: fonts.heading,
@@ -357,16 +239,12 @@ const styles = StyleSheet.create({
   },
 
   newBillLabel: {
-    color: colors.white,
+    color: colors.textOnAccent,
     fontFamily: fonts.heading,
     fontSize: fontSizes.input + 2,
     fontWeight: fontWeights.semibold,
   },
-
-  pressed: {
-    opacity: 0.85,
-  },
-
+  pressed: { opacity: 0.85 },
   sectionHeader: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -388,19 +266,5 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.small,
     fontWeight: fontWeights.semibold,
   },
-
-  billList: {
-    gap: 10,
-    marginHorizontal: spacing.xl,
-    marginTop: spacing.md,
-  },
-
-  emptyBills: {
-    color: colors.textCaption,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.small,
-    lineHeight: 21,
-    paddingVertical: spacing.lg,
-    textAlign: 'center',
-  },
-});
+  billList: { gap: 10, marginHorizontal: spacing.xl, marginTop: spacing.md },
+}));

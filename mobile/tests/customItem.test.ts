@@ -2,8 +2,8 @@ import {
   customItemToProductInput,
   draftFromSpoken,
   toDisplayName,
-} from '@/shared/utils/customItem';
-import { interpretClarificationReply } from '@/shared/utils/voiceCart';
+} from '@/domain/customItem';
+import { interpretClarificationReply } from '@/domain/voiceCart';
 
 import { makeParsedItem, makeProduct } from './helpers/fixtures';
 

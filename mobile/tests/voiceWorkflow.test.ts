@@ -1,11 +1,7 @@
-import { matchParsedItemToProduct } from '@/shared/utils/productMatcher';
-import {
-  setPendingCartItems,
-  consumePendingCartItems,
-  clearPendingCartItems,
-  type PendingCartItem,
-} from '@/shared/utils/pendingCartBridge';
-import type { ProductRecord } from '@/core/database/repositories/productRepository';
+import { matchParsedItemToProduct } from '@/domain/productMatcher';
+import type { PendingCartItem } from '@/domain/cart';
+import { useCartStore } from '@/state/cartStore';
+import type { ProductRecord } from '@/data/repositories/productRepository';
 
 import { makeParsedItem } from './helpers/fixtures';
 
@@ -69,8 +65,8 @@ const mockCatalogue: ProductRecord[] = [
 ];
 
 describe('voice workflow & safety', () => {
-  beforeEach(async () => {
-    await clearPendingCartItems();
+  beforeEach(() => {
+    useCartStore.getState().reset();
   });
 
   it('matches a single item and prepares it for the cart', () => {
@@ -113,30 +109,30 @@ describe('voice workflow & safety', () => {
     expect(match.clarificationMessage).toBeTruthy();
   });
 
-  it('populates the cart without finalizing a bill, and consumption is single-use', async () => {
+  it('puts voice items straight into the cart store without saving a bill (B21)', () => {
     const pendingItems: PendingCartItem[] = [
       { product: mockCatalogue[0], quantityMilli: 2000, unit: 'kg', pricing: { kind: 'per_unit', pricePaisa: 15000, priceUnit: 'kg' } },
       { product: mockCatalogue[1], quantityMilli: 1000, unit: 'litre', pricing: { kind: 'per_unit', pricePaisa: 20000, priceUnit: 'litre' } },
     ];
-    await setPendingCartItems(pendingItems);
-    const consumed = await consumePendingCartItems();
-    expect(consumed).toHaveLength(2);
-    expect(consumed[0].product.name).toBe('Cheeni');
-    expect(consumed[1].product.name).toBe('Doodh');
+    useCartStore.getState().addPending(pendingItems);
 
-    // Duplicate transcript / repeat event: nothing left to consume.
-    const secondConsumed = await consumePendingCartItems();
-    expect(secondConsumed).toHaveLength(0);
+    const items = useCartStore.getState().items;
+    expect(items.map((i) => i.product.name)).toEqual(['Cheeni', 'Doodh']);
+    expect(items.map((i) => i.quantity)).toEqual(['2', '1']);
   });
 
-  it('leaves the cart empty after cancellation', async () => {
-    const pendingItems: PendingCartItem[] = [
-      { product: mockCatalogue[0], quantityMilli: 2000, unit: 'kg', pricing: { kind: 'per_unit', pricePaisa: 15000, priceUnit: 'kg' } },
-      { product: mockCatalogue[1], quantityMilli: 1000, unit: 'litre', pricing: { kind: 'per_unit', pricePaisa: 20000, priceUnit: 'litre' } },
-    ];
-    await setPendingCartItems(pendingItems);
-    await clearPendingCartItems();
-    const cancelledConsumed = await consumePendingCartItems();
-    expect(cancelledConsumed).toHaveLength(0);
+  it('the same item said twice becomes one line with both quantities', () => {
+    const cheeni: PendingCartItem = {
+      product: mockCatalogue[0],
+      quantityMilli: 2000,
+      unit: 'kg',
+      pricing: { kind: 'per_unit', pricePaisa: 15000, priceUnit: 'kg' },
+    };
+    useCartStore.getState().addPending([cheeni]);
+    useCartStore.getState().addPending([cheeni]);
+
+    const items = useCartStore.getState().items;
+    expect(items).toHaveLength(1);
+    expect(items[0].quantity).toBe('4');
   });
 });

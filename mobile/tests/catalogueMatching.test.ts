@@ -10,17 +10,17 @@ import path from 'node:path';
 
 import { randomUUID } from 'node:crypto';
 
-import { DATABASE_VERSION, INITIAL_SCHEMA_SQL } from '@/core/database/schema';
-import { getDatabase } from '@/core/database/database';
-import { listProducts } from '@/core/database/repositories/productRepository';
-import { seedShopCatalogue } from '@/core/database/repositories/catalogueSeeder';
-import { CATALOGUE } from '@/shared/data/catalogue.generated';
-import { UNITS, catalogueAliases, products } from '@/shared/data/products';
+import { DATABASE_VERSION, INITIAL_SCHEMA_SQL } from '@/data/db/schema';
+import { getDatabase } from '@/data/db/database';
+import { listProducts } from '@/data/repositories/productRepository';
+import { seedShopCatalogue } from '@/data/repositories/catalogueSeeder';
+import { CATALOGUE } from '@/domain/catalogue/catalogue.generated';
+import { UNITS, catalogueAliases, products } from '@/domain/catalogue/products';
 import {
   MIN_CONFIDENCE,
   matchParsedItemToProduct,
-} from '@/shared/utils/productMatcher';
-import { buildPendingItem } from '@/shared/utils/voiceCart';
+} from '@/domain/productMatcher';
+import { buildPendingItem } from '@/domain/voiceCart';
 
 import { makeParsedItem, makeProduct } from './helpers/fixtures';
 import { createExpoDbAdapter, openMemoryDb, type RawDb } from './helpers/sqlite';
@@ -29,7 +29,7 @@ jest.mock('expo-crypto', () => ({
   randomUUID: () => require('crypto').randomUUID(),
 }));
 
-jest.mock('@/core/database/database', () => ({
+jest.mock('@/data/db/database', () => ({
   getDatabase: jest.fn(),
 }));
 

@@ -2,8 +2,8 @@
  * Migration v2 -> v3: REAL quantities and stock become INTEGER milli-units.
  * Runs the real migration code on a populated v2 database.
  */
-import { migrateDatabase } from '@/core/database/migrations';
-import { DATABASE_VERSION } from '@/core/database/schema';
+import { migrateDatabase } from '@/data/db/migrations';
+import { DATABASE_VERSION } from '@/data/db/schema';
 
 import { schemaAtV3 } from './helpers/schemas';
 import { createExpoDbAdapter, openMemoryDb } from './helpers/sqlite';

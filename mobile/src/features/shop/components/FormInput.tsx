@@ -1,15 +1,7 @@
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import type { TextInputProps } from 'react-native';
 
-import {
-  colors,
-  fonts,
-  fontSizes,
-  fontWeights,
-  radii,
-  sizes,
-  spacing,
-} from '@/shared/theme';
+import { fontSizes, fontWeights, fonts, makeStyles, radii, sizes, spacing, useTheme } from '@/shared/theme';
 
 type FormInputProps = TextInputProps & {
   label: string;
@@ -17,6 +9,8 @@ type FormInputProps = TextInputProps & {
 };
 
 export default function FormInput({ label, error, ...inputProps }: FormInputProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -37,11 +31,8 @@ export default function FormInput({ label, error, ...inputProps }: FormInputProp
   );
 }
 
-const styles = StyleSheet.create({
-  field: {
-    gap: spacing.sm,
-  },
-
+const useStyles = makeStyles((colors, shadows) => ({
+  field: { gap: spacing.sm },
   label: {
     color: colors.textSecondary,
     fontFamily: fonts.body,
@@ -51,7 +42,7 @@ const styles = StyleSheet.create({
 
   input: {
     height: sizes.inputHeight,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.borderInput,
     borderRadius: radii.md,
@@ -60,16 +51,11 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.input,
     color: colors.ink,
   },
-
-  inputError: {
-    borderWidth: 1.5,
-    borderColor: colors.coral,
-  },
-
+  inputError: { borderWidth: 1.5, borderColor: colors.coral },
   errorText: {
     color: colors.coral,
     fontFamily: fonts.body,
     fontSize: fontSizes.caption,
     fontWeight: fontWeights.medium,
   },
-});
+}));

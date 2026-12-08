@@ -1,24 +1,21 @@
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { startSession } from '@/core/database/repositories/shopRepository';
-import { colors, fonts, fontSizes, radii } from '@/shared/theme';
-import PrimaryButton from '@/shared/components/PrimaryButton';
+import { fontSizes, fonts, makeStyles, radii, useTheme } from '@/shared/theme';
+import PrimaryButton from '@/shared/ui/PrimaryButton';
+import { useSessionActions } from '@/state/useSessionActions';
 
 export default function LoginScreen() {
+  const session = useSessionActions();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [otpStep, setOtpStep] = useState(false);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const sendCode = () => {
     if (!/^3\d{9}$/.test(phone)) {
@@ -35,13 +32,16 @@ export default function LoginScreen() {
       return;
     }
     setError('');
+    setBusy(true);
 
     try {
       // B16: login opens the shop that is already on this phone, never a new empty one
-      const shop = await startSession();
+      const shop = await session.login();
       router.replace(shop ? '/home' : '/shop-setup');
     } catch {
       setError('Dukaan ka data load nahi ho saka. Dobara try karein.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -78,6 +78,7 @@ export default function LoginScreen() {
                   placeholder="3XX XXXXXXX"
                   placeholderTextColor={colors.textCaption}
                   keyboardType="phone-pad"
+                  accessibilityLabel="Mobile number, 3 se shuru, 10 digit"
                   maxLength={10}
                   style={styles.input}
                 />
@@ -102,13 +103,14 @@ export default function LoginScreen() {
                 placeholder="000000"
                 placeholderTextColor={colors.textCaption}
                 keyboardType="number-pad"
+                accessibilityLabel="6 digit code"
                 maxLength={6}
                 style={styles.otpInput}
               />
 
-              <PrimaryButton label="Verify karein" onPress={() => void verifyCode()} />
+              <PrimaryButton label="Verify karein" onPress={() => void verifyCode()} loading={busy} />
 
-              <Text style={styles.backText} onPress={() => {
+              <Text style={styles.backText} accessibilityRole="button" onPress={() => {
                 setOtpStep(false);
                 setOtp('');
                 setError('');
@@ -118,7 +120,7 @@ export default function LoginScreen() {
             </>
           )}
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
         </View>
 
         <Text style={styles.footer}>Dukaan ka smart saathi</Text>
@@ -127,7 +129,7 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, shadows) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   container: { flex: 1, paddingHorizontal: 24 },
   content: { flex: 1, justifyContent: 'center' },
@@ -136,48 +138,33 @@ const styles = StyleSheet.create({
     backgroundColor: colors.navy, alignItems: 'center',
     justifyContent: 'center', alignSelf: 'center',
   },
-  logoText: { color: colors.white, fontFamily: fonts.heading, fontSize: 36, fontWeight: '700' },
+  logoText: { color: colors.textOnAccent, fontFamily: fonts.heading, fontSize: 36, fontWeight: '700' },
   brand: {
     textAlign: 'center', color: colors.ink,
     fontFamily: fonts.heading, fontSize: 30, fontWeight: '700', marginTop: 10,
   },
   urdu: { textAlign: 'center', color: colors.violet, fontSize: 22, marginBottom: 42 },
-  heading: {
-    color: colors.ink, fontFamily: fonts.heading,
-    fontSize: 22, fontWeight: '600', marginBottom: 10,
-  },
-  description: {
-    color: colors.textSecondary, fontFamily: fonts.body,
-    fontSize: 15, lineHeight: 23, marginBottom: 28,
-  },
-  label: {
-    color: colors.ink, fontFamily: fonts.body,
-    fontSize: 14, fontWeight: '600', marginBottom: 9,
-  },
+  heading: { color: colors.ink, fontFamily: fonts.heading, fontSize: 22, fontWeight: '600', marginBottom: 10 },
+  description: { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 15, lineHeight: 23, marginBottom: 28 },
+  label: { color: colors.ink, fontFamily: fonts.body, fontSize: 14, fontWeight: '600', marginBottom: 9 },
   phoneInput: {
     minHeight: 56, borderWidth: 1, borderColor: colors.borderInput,
-    borderRadius: radii.md, backgroundColor: colors.white,
+    borderRadius: radii.md, backgroundColor: colors.surface,
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: 14, marginBottom: 22,
   },
   countryCode: { color: colors.ink, fontFamily: fonts.body, fontSize: 15 },
-  input: {
-    flex: 1, color: colors.ink, fontFamily: fonts.body,
-    fontSize: 16, paddingVertical: 12, paddingLeft: 12,
-  },
+  input: { flex: 1, color: colors.ink, fontFamily: fonts.body, fontSize: 16, paddingVertical: 12, paddingLeft: 12 },
   otpInput: {
     height: 60, borderWidth: 1, borderColor: colors.borderInput,
-    borderRadius: radii.md, backgroundColor: colors.white,
+    borderRadius: radii.md, backgroundColor: colors.surface,
     color: colors.ink, textAlign: 'center', letterSpacing: 12,
     fontFamily: fonts.heading, fontSize: 24, marginBottom: 22,
   },
-  backText: {
-    color: colors.violet, textAlign: 'center',
-    fontFamily: fonts.body, fontSize: 14, marginTop: 22,
-  },
+  backText: { color: colors.violet, textAlign: 'center', fontFamily: fonts.body, fontSize: 14, marginTop: 22 },
   error: { color: colors.coral, fontFamily: fonts.body, fontSize: 13, marginTop: 14 },
   footer: {
     textAlign: 'center', color: colors.textCaption,
     fontFamily: fonts.body, fontSize: fontSizes.caption, paddingBottom: 20,
   },
-});
+}));

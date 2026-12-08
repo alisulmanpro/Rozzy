@@ -1,0 +1,169 @@
+/**
+ * The app's services (Task 7): one object with everything the screens may ask the data layer.
+ * Screens get it with `useServices()` and never import repositories or the database directly
+ * (ESLint enforces this). Tests pass fakes: `createAppServices({ bills: fakeBills })`.
+ */
+import type {
+  BillRecord,
+  CancelBillResult,
+  CreateBillInput,
+  CreateCustomerInput,
+  CreateProductInput,
+  CreateShopInput,
+  CustomerLedgerEntry,
+  CustomerRecord,
+  DashboardSummary,
+  ProductRecord,
+  RecordPaymentInput,
+  Shop,
+  UpdateProductInput,
+} from '@/domain/records';
+
+import * as api from './api/client';
+import { getDatabase } from './db/database';
+import { serverParser, type SentenceParser } from './parsers/sentenceParser';
+import * as billRepo from './repositories/billRepository';
+import * as cartDraftRepo from './repositories/cartDraftRepository';
+import * as catalogueRepo from './repositories/catalogueSeeder';
+import * as customerRepo from './repositories/customerRepository';
+import * as dashboardRepo from './repositories/dashboardRepository';
+import * as ledgerRepo from './repositories/customerLedgerRepository';
+import * as productRepo from './repositories/productRepository';
+import * as shopRepo from './repositories/shopRepository';
+
+export interface BillService {
+  create(input: CreateBillInput): Promise<BillRecord>;
+  cancel(billId: string, reason?: string): Promise<CancelBillResult>;
+  getById(billId: string): Promise<BillRecord | null>;
+  list(search?: string, limit?: number, offset?: number): Promise<BillRecord[]>;
+}
+
+export interface ProductService {
+  create(input: CreateProductInput): Promise<ProductRecord>;
+  getById(productId: string): Promise<ProductRecord | null>;
+  list(search?: string): Promise<ProductRecord[]>;
+  update(productId: string, input: UpdateProductInput): Promise<ProductRecord>;
+  remove(productId: string): Promise<void>;
+  ensureCatalogueSeeded(shopId: string): Promise<number>;
+}
+
+export interface CustomerService {
+  create(input: CreateCustomerInput): Promise<CustomerRecord>;
+  getById(customerId: string): Promise<CustomerRecord | null>;
+  list(search?: string): Promise<CustomerRecord[]>;
+  ledger(customerId: string): Promise<CustomerLedgerEntry[]>;
+  recordPayment(input: RecordPaymentInput): Promise<CustomerLedgerEntry>;
+}
+
+export interface ShopService {
+  create(input: CreateShopInput): Promise<Shop>;
+  getActive(): Promise<Shop | null>;
+  startSession(): Promise<Shop | null>;
+  endSession(): Promise<void>;
+  updateLanguage(shopId: string, language: string): Promise<void>;
+}
+
+export interface CartDraftService {
+  save<T>(data: T): Promise<void>;
+  load<T>(): Promise<T | null>;
+  clear(): Promise<void>;
+}
+
+export interface DashboardService {
+  summary(): Promise<DashboardSummary>;
+}
+
+export interface ServerSettings {
+  defaultUrl: string;
+  getUrl(): Promise<string>;
+  setUrl(url: string): Promise<string>;
+  test(url?: string): ReturnType<typeof api.testApiConnection>;
+}
+
+export interface DatabaseService {
+  /** Opens the database and runs migrations. The app waits for this before the first screen. */
+  open(): Promise<void>;
+}
+
+export type AppServices = {
+  database: DatabaseService;
+  bills: BillService;
+  products: ProductService;
+  customers: CustomerService;
+  shops: ShopService;
+  cartDraft: CartDraftService;
+  dashboard: DashboardService;
+  parser: SentenceParser;
+  server: ServerSettings;
+};
+
+/** What a write changed, so screens showing it can read again (see state/dataVersion.ts). */
+export type ChangedData = 'products' | 'customers' | 'bills' | 'shop';
+export type OnDataChange = (...changed: ChangedData[]) => void;
+
+/** Wraps a write so it reports what it changed once it succeeds. */
+function reporting<A extends unknown[], R>(
+  write: (...args: A) => Promise<R>,
+  onChange: OnDataChange,
+  changed: ChangedData[],
+): (...args: A) => Promise<R> {
+  return async (...args: A) => {
+    const result = await write(...args);
+    onChange(...changed);
+    return result;
+  };
+}
+
+export function createAppServices(
+  overrides: Partial<AppServices> = {},
+  onChange: OnDataChange = () => {},
+): AppServices {
+  // a bill moves stock, and udhaar moves the customer's balance
+  const billWrite = ['bills', 'products', 'customers'] as ChangedData[];
+
+  return {
+    database: { open: async () => void (await getDatabase()) },
+    bills: {
+      create: reporting(billRepo.createBill, onChange, billWrite),
+      cancel: reporting(billRepo.cancelBill, onChange, billWrite),
+      getById: billRepo.getBillById,
+      list: billRepo.listBills,
+    },
+    products: {
+      create: reporting(productRepo.createProduct, onChange, ['products']),
+      getById: productRepo.getProductById,
+      list: productRepo.listProducts,
+      update: reporting(productRepo.updateProduct, onChange, ['products']),
+      remove: reporting(productRepo.deleteProduct, onChange, ['products']),
+      ensureCatalogueSeeded: reporting(catalogueRepo.ensureShopCatalogueSeeded, onChange, ['products']),
+    },
+    customers: {
+      create: reporting(customerRepo.createCustomer, onChange, ['customers']),
+      getById: customerRepo.getCustomerById,
+      list: customerRepo.listCustomers,
+      ledger: ledgerRepo.listCustomerLedger,
+      recordPayment: reporting(ledgerRepo.recordCustomerPayment, onChange, ['customers', 'bills']),
+    },
+    shops: {
+      create: reporting(shopRepo.createShop, onChange, ['shop']),
+      getActive: shopRepo.getActiveShop,
+      startSession: reporting(shopRepo.startSession, onChange, ['shop']),
+      endSession: reporting(shopRepo.endSession, onChange, ['shop', 'products', 'customers', 'bills']),
+      updateLanguage: reporting(shopRepo.updateShopLanguage, onChange, ['shop']),
+    },
+    cartDraft: {
+      save: cartDraftRepo.saveCartDraft,
+      load: cartDraftRepo.loadCartDraft,
+      clear: cartDraftRepo.clearCartDraft,
+    },
+    dashboard: { summary: dashboardRepo.getDashboardSummary },
+    parser: serverParser,
+    server: {
+      defaultUrl: api.DEFAULT_API_URL,
+      getUrl: api.getApiUrl,
+      setUrl: api.setApiUrl,
+      test: api.testApiConnection,
+    },
+    ...overrides,
+  };
+}

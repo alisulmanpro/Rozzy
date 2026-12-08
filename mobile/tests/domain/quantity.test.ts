@@ -6,7 +6,7 @@ import {
   formatQuantity,
   parseQuantityMilli,
 } from '@/domain/quantity';
-import type { ProductUnit } from '@/shared/data/products';
+import type { ProductUnit } from '@/domain/catalogue/products';
 
 describe('parseQuantityMilli', () => {
   it.each<[string | number, ProductUnit, number]>([

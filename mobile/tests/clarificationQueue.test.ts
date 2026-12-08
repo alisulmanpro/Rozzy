@@ -7,7 +7,7 @@ import {
   nextStep,
   retryMessage,
   startTurn,
-} from '@/features/voice/clarificationQueue';
+} from '@/domain/voice/clarificationQueue';
 
 import { makeParsedItem, makeProduct } from './helpers/fixtures';
 

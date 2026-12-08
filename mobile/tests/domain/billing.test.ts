@@ -1,7 +1,7 @@
 import { computeBill, computeLine, type BillLineInput } from '@/domain/billing';
 import { MoneyError, formatPaisa, rupeesToPaisa } from '@/domain/money';
 import { parseQuantityMilli } from '@/domain/quantity';
-import type { ProductUnit } from '@/shared/data/products';
+import type { ProductUnit } from '@/domain/catalogue/products';
 
 type PerUnitCase = {
   name: string;

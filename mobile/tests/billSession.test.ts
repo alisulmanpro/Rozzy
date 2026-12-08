@@ -2,7 +2,7 @@
  * Task 4: the bill session (B9 one bill in pieces, B10 nothing keeps listening when the screen closes),
  * tested with a fake microphone and fake timers. The real phone only changes WHEN these events come.
  */
-import { BillSession, type RecognitionEngine } from '@/features/voice/billSession';
+import { BillSession, type RecognitionEngine } from '@/domain/voice/billSession';
 
 type Calls = { start: string[]; stop: number; abort: number };
 

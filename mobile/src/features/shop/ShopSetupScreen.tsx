@@ -1,28 +1,14 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { createShop } from '@/core/database/repositories/shopRepository';
-import PrimaryButton from '@/shared/components/PrimaryButton';
-import SegmentedControl from '@/shared/components/SegmentedControl';
-import {
-  colors,
-  fonts,
-  fontSizes,
-  fontWeights,
-  radii,
-  spacing,
-} from '@/shared/theme';
+import PrimaryButton from '@/shared/ui/PrimaryButton';
+import SegmentedControl from '@/shared/ui/SegmentedControl';
+import { fontSizes, fontWeights, fonts, makeStyles, radii, spacing } from '@/shared/theme';
 
 import FormInput from './components/FormInput';
+import { useSessionActions } from '@/state/useSessionActions';
 
 const LANGUAGES = ['Roman Urdu', 'Punjabi'];
 const DEFAULT_LANGUAGE = 'Roman Urdu';
@@ -32,6 +18,8 @@ type ShopFormErrors = {
 };
 
 export default function ShopSetupScreen() {
+  const session = useSessionActions();
+  const styles = useStyles();
   const [shopName, setShopName] = useState('');
   const [city, setCity] = useState('');
   const [language, setLanguage] = useState(DEFAULT_LANGUAGE);
@@ -59,7 +47,7 @@ export default function ShopSetupScreen() {
     setSaveError(null);
 
     try {
-      await createShop({
+      await session.createShop({
         name: shopName,
         city,
         language,
@@ -151,7 +139,8 @@ export default function ShopSetupScreen() {
           ) : null}
 
           <PrimaryButton
-            label={isSaving ? 'Save ho raha hai...' : 'Shuru karein'}
+            label="Shuru karein"
+            loading={isSaving}
             onPress={handleShuruKarein}
             style={styles.cta}
           />
@@ -161,28 +150,11 @@ export default function ShopSetupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-
-  content: {
-    flexGrow: 1,
-    gap: 22,
-    paddingHorizontal: spacing.xxl,
-    paddingTop: spacing.xl,
-    paddingBottom: 28,
-  },
-
-  header: {
-    gap: 10,
-  },
-
+const useStyles = makeStyles((colors, shadows) => ({
+  flex: { flex: 1 },
+  safeArea: { flex: 1, backgroundColor: colors.background },
+  content: { flexGrow: 1, gap: 22, paddingHorizontal: spacing.xxl, paddingTop: spacing.xl, paddingBottom: 28 },
+  header: { gap: 10 },
   eyebrow: {
     color: colors.violet,
     fontFamily: fonts.body,
@@ -197,24 +169,14 @@ const styles = StyleSheet.create({
     fontWeight: fontWeights.bold,
     lineHeight: 35,
   },
-
-  zubaanBlock: {
-    gap: 10,
-  },
-
+  zubaanBlock: { gap: 10 },
   zubaanLabel: {
     color: colors.textSecondary,
     fontFamily: fonts.body,
     fontSize: fontSizes.small,
     fontWeight: fontWeights.medium,
   },
-
-  zubaanHelper: {
-    color: colors.textCaption,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.caption,
-  },
-
+  zubaanHelper: { color: colors.textCaption, fontFamily: fonts.body, fontSize: fontSizes.caption },
   notice: {
     backgroundColor: colors.orangeTint,
     borderColor: colors.orange,
@@ -230,8 +192,5 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     textAlign: 'center',
   },
-
-  cta: {
-    marginTop: 'auto',
-  },
-});
+  cta: { marginTop: 'auto' },
+}));

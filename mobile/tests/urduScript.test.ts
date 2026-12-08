@@ -1,12 +1,12 @@
 /**
  * Task 4 (B8): the phone's Urdu speech recognition answers in Urdu script, the NLU reads Roman Urdu.
  */
-import { CATALOGUE } from '@/shared/data/catalogue.generated';
+import { CATALOGUE } from '@/domain/catalogue/catalogue.generated';
 import {
   COMMON_WORDS,
   PRODUCT_NAMES,
   normalizeTranscript,
-} from '@/features/voice/urduScript';
+} from '@/domain/voice/urduScript';
 
 describe('normalizeTranscript', () => {
   it('turns the Task 4 sentence into Roman Urdu', () => {

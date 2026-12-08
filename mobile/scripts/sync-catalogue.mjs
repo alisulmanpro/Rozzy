@@ -1,4 +1,4 @@
-// Builds src/shared/data/catalogue.generated.ts from ../catalogue/products.json.
+// Builds src/domain/catalogue/catalogue.generated.ts from ../catalogue/products.json.
 // The app can not import a file outside mobile/ (Metro and EAS only see this folder),
 // so the data is copied in as TypeScript. The NLU reads the same JSON directly.
 //
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const source = resolve(here, '../../catalogue/products.json');
-const target = resolve(here, '../src/shared/data/catalogue.generated.ts');
+const target = resolve(here, '../src/domain/catalogue/catalogue.generated.ts');
 
 export function buildCatalogueModule(json) {
   const products = JSON.parse(json).products;
