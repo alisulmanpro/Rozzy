@@ -78,6 +78,13 @@
 
 Decisions with their reasons: `docs/decisions/`.
 
+## Network and offline (Tasks 13, 14)
+
+- `data/api/http.ts`: one `request()` for the whole app: timeout, cancel (`AbortSignal`), retry with backoff for safe
+  requests only, `Retry-After`, `X-Request-ID`. Errors are `ApiError` with a kind (`domain/apiError.ts`), each with a
+  Roman Urdu message. Responses are checked with zod (`data/api/schemas.ts`).
+- `services.parser` is server first, phone parser as fallback: `docs/OFFLINE.md`. Security: `docs/SECURITY.md`.
+
 ## Planned (not built yet)
 
 - Voice: Whisper on the server first, small on-device model later (needs offline plan).

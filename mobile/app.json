@@ -28,7 +28,8 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
-      "package": "com.miansemab.rozzy"
+      "package": "com.miansemab.rozzy",
+      "allowBackup": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -53,7 +54,10 @@
           "android": {
             "buildArchs": [
               "arm64-v8a"
-            ]
+            ],
+            "usesCleartextTraffic": false,
+            "enableProguardInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
           }
         }
       ],

@@ -1,0 +1,25 @@
+# Offline parsing (Task 14)
+
+`services.parser` = `fallbackParser`: it asks the server first; if the server cannot be reached
+(`offline`, `timeout`, `server`, `rateLimited`, `badResponse`) the **rule-based phone parser** answers.
+
+- Code: `mobile/src/domain/offline/` (pure TypeScript). `vocab.ts` and `assemble.ts` are ports of
+  `nlu/src/rozzy_nlu/vocab.py` (number words, units, D1 rule, `add_calculations`). `tagger.ts` replaces the ML
+  tagger with rules. Products come from the same `catalogue/products.json`.
+- D6: rules, not an on-device ML model. A model would add size and a native build; rules are small, testable, and
+  the common sentences ("do kilo ata 40 rupee", "2 kilo ata 3 kilo cheeni") work.
+- **Always review.** Offline answers have `source: "offline"`, `needs_review: true`, and every item is flagged, so the
+  shopkeeper confirms each one. Unknown words become `unknown` items (never a guess). A spelling one letter off is
+  matched with confidence 0.8 and asked.
+- **Same fixtures on both sides.** `nlu/tests/fixtures/offline_cases.json` runs in `mobile/tests/offlineParser.test.ts`
+  (text → items) and `nlu/tests/test_offline_fixtures.py` (tags → items through `vocab.py`). Add a case there when you
+  change either side.
+- Weaker than the server: no ML for odd spellings, Punjabi coverage is only the catalogue's `paSpellings`.
+
+## Known limit: speech recognition offline
+The parser only reads text. The phone's speech-to-text itself may need internet: some Android phones do not have the
+`ur-PK` offline language pack. Check on the phone: Settings → Google → Speech → Offline speech recognition → download
+Urdu. Typed text works offline either way. **Not yet verified on a real phone in airplane mode.**
+
+## Not done yet
+Queueing utterances and syncing them when the server is back (needs Task 17).

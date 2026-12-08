@@ -1,0 +1,269 @@
+{
+ "_comment": "Shared by mobile/tests/offlineParser.test.ts (rule parser: text -> items) and nlu/tests/test_offline_fixtures.py (the same tags -> items through vocab.assemble). Tags are what the phone rule tagger gives. Items hold the checked fields only.",
+ "cases": [
+  {
+   "text": "do kilo ata 40 rupee",
+   "tags": "QTY UNIT PROD_B PRICE CUR",
+   "items": [
+    {
+     "product": "ata",
+     "qty": 2,
+     "unit": "kg",
+     "price": 40,
+     "price_type": "per_unit",
+     "price_per": "kg",
+     "line_total": 80
+    }
+   ]
+  },
+  {
+   "text": "2 kilo ata 3 kilo cheeni",
+   "tags": "QTY UNIT PROD_B QTY UNIT PROD_B",
+   "items": [
+    {
+     "product": "ata",
+     "qty": 2,
+     "unit": "kg",
+     "price": null,
+     "price_type": null,
+     "price_per": null,
+     "line_total": null
+    },
+    {
+     "product": "cheeni",
+     "qty": 3,
+     "unit": "kg",
+     "price": null,
+     "price_type": null,
+     "price_per": null,
+     "line_total": null
+    }
+   ]
+  },
+  {
+   "text": "ata 40 rupay cheeni 50 rupay",
+   "tags": "PROD_B PRICE CUR PROD_B PRICE CUR",
+   "items": [
+    {
+     "product": "ata",
+     "qty": null,
+     "unit": null,
+     "price": 40,
+     "price_type": "per_unit",
+     "price_per": null,
+     "line_total": null
+    },
+    {
+     "product": "cheeni",
+     "qty": null,
+     "unit": null,
+     "price": 50,
+     "price_type": "per_unit",
+     "price_per": null,
+     "line_total": null
+    }
+   ]
+  },
+  {
+   "text": "3 kilo atta 100 rupee ki",
+   "tags": "QTY UNIT PROD_B PRICE CUR TOTAL_MARK",
+   "items": [
+    {
+     "product": "ata",
+     "qty": 3,
+     "unit": "kg",
+     "price": 100,
+     "price_type": "per_unit",
+     "price_per": "kg",
+     "line_total": 300
+    }
+   ]
+  },
+  {
+   "text": "50 rupee ki ilachi",
+   "tags": "PRICE CUR TOTAL_MARK PROD_B",
+   "items": [
+    {
+     "product": "ilachi",
+     "qty": null,
+     "unit": null,
+     "price": 50,
+     "price_type": "total",
+     "price_per": null,
+     "line_total": 50
+    }
+   ]
+  },
+  {
+   "text": "paune kilo chana daal 35 rupee ki aur 2 chhatank namak do sau rupee",
+   "tags": "QTY UNIT PROD_B PROD_I PRICE CUR TOTAL_MARK CONJ QTY UNIT PROD_B PRICE PRICE CUR",
+   "items": [
+    {
+     "product": "daal_chana",
+     "qty": 0.75,
+     "unit": "kg",
+     "price": 35,
+     "price_type": "per_unit",
+     "price_per": "kg",
+     "line_total": 26.25
+    },
+    {
+     "product": "namak",
+     "qty": 2,
+     "unit": "chhatank",
+     "price": 200,
+     "price_type": "per_unit",
+     "price_per": "chhatank",
+     "line_total": 400
+    }
+   ]
+  },
+  {
+   "text": "2 ande",
+   "tags": "QTY PROD_B",
+   "items": [
+    {
+     "product": "anday",
+     "qty": 2,
+     "unit": "piece",
+     "price": null,
+     "price_type": null,
+     "price_per": null,
+     "line_total": null
+    }
+   ]
+  },
+  {
+   "text": "hari mirch 510 rs kilo ke hisab se",
+   "tags": "PROD_B PROD_I PRICE CUR PER_UNIT PER_MARK PER_MARK PER_MARK",
+   "items": [
+    {
+     "product": "hari_mirch",
+     "qty": null,
+     "unit": null,
+     "price": 510,
+     "price_type": "per_unit",
+     "price_per": "kg",
+     "line_total": null
+    }
+   ]
+  },
+  {
+   "text": "ata chawal cheeni",
+   "tags": "PROD_B PROD_B PROD_B",
+   "items": [
+    {
+     "product": "ata",
+     "qty": null,
+     "unit": null,
+     "price": null,
+     "price_type": null,
+     "price_per": null,
+     "line_total": null
+    },
+    {
+     "product": "chawal",
+     "qty": null,
+     "unit": null,
+     "price": null,
+     "price_type": null,
+     "price_per": null,
+     "line_total": null
+    },
+    {
+     "product": "cheeni",
+     "qty": null,
+     "unit": null,
+     "price": null,
+     "price_type": null,
+     "price_per": null,
+     "line_total": null
+    }
+   ]
+  },
+  {
+   "text": "dedh pao ata te dudh ik pkt",
+   "tags": "QTY UNIT PROD_B CONJ PROD_B QTY UNIT",
+   "items": [
+    {
+     "product": "ata",
+     "qty": 1.5,
+     "unit": "pao",
+     "price": null,
+     "price_type": null,
+     "price_per": null,
+     "line_total": null
+    },
+    {
+     "product": "doodh",
+     "qty": 1,
+     "unit": "packet",
+     "price": null,
+     "price_type": null,
+     "price_per": null,
+     "line_total": null
+    }
+   ]
+  },
+  {
+   "text": "2 litre tel 300 rupay litre ke hisab se",
+   "tags": "QTY UNIT PROD_B PRICE CUR PER_UNIT PER_MARK PER_MARK PER_MARK",
+   "items": [
+    {
+     "product": "tel",
+     "qty": 2,
+     "unit": "L",
+     "price": 300,
+     "price_type": "per_unit",
+     "price_per": "L",
+     "line_total": 600
+    }
+   ]
+  },
+  {
+   "text": "adha kilo dahi 400 rupe kilo de hisaab naal",
+   "tags": "QTY UNIT PROD_B PRICE CUR PER_UNIT PER_MARK PER_MARK PER_MARK",
+   "items": [
+    {
+     "product": "dahi",
+     "qty": 0.5,
+     "unit": "kg",
+     "price": 400,
+     "price_type": "per_unit",
+     "price_per": "kg",
+     "line_total": 200
+    }
+   ]
+  },
+  {
+   "text": "200 gram lal mirch 20 rupay",
+   "tags": "QTY UNIT PROD_B PROD_I PRICE CUR",
+   "items": [
+    {
+     "product": "lal_mirch",
+     "qty": 200,
+     "unit": "g",
+     "price": 20,
+     "price_type": "per_unit",
+     "price_per": "g",
+     "line_total": 4000
+    }
+   ]
+  },
+  {
+   "text": "ek dozen kela 120 rupay dozen",
+   "tags": "QTY UNIT PROD_B PRICE CUR PER_UNIT",
+   "items": [
+    {
+     "product": "kela",
+     "qty": 1,
+     "unit": "dozen",
+     "price": 120,
+     "price_type": "per_unit",
+     "price_per": "dozen",
+     "line_total": 120
+    }
+   ]
+  }
+ ]
+}

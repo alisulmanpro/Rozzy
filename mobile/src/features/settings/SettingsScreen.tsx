@@ -124,7 +124,7 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
-        <ServerCard />
+        {services.server.editable ? <ServerCard /> : null}
 
         <Card style={[styles.settingsCard, styles.rowCard]}>
           <View style={styles.backupDetails}>

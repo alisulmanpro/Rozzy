@@ -21,3 +21,85 @@ def test_d1_quantity_with_ki_is_the_rate():
     with TestClient(app) as c:
         item = c.post("/parse", json={"text": "3 kilo atta 100 rupee ki"}).json()["items"][0]
         assert (item["price_type"], item["price_per"], item["line_total"]) == ("per_unit", "kg", 300.0)
+
+
+# ---------- Task 12: safety layer ----------
+from app.security import RateLimiter, SecurityMiddleware
+from fastapi import FastAPI
+
+
+def test_v1_paths_work_and_old_paths_stay():
+    with TestClient(app) as c:
+        assert c.get("/v1/health").json()["status"] == "ok"
+        r = c.post("/v1/parse", json={"text": "do kilo ata 40 rupee"})
+        assert r.status_code == 200 and r.json()["items"][0]["product"] == "ata"
+
+
+def test_security_headers_and_request_id():
+    with TestClient(app) as c:
+        r = c.get("/health", headers={"X-Request-ID": "abc-123"})
+        assert r.headers["x-request-id"] == "abc-123"
+        assert r.headers["x-content-type-options"] == "nosniff"
+        assert r.headers["x-frame-options"] == "DENY"
+        assert r.headers["cache-control"] == "no-store"
+        assert c.get("/health").headers["x-request-id"]          # made when the app sends none
+
+
+def test_big_body_is_refused_with_413():
+    with TestClient(app) as c:
+        r = c.post("/parse", content=b'{"text": "' + b"a" * 20000 + b'"}', headers={"content-type": "application/json"})
+        assert r.status_code == 413
+        assert r.headers["x-request-id"]
+
+
+def test_too_long_text_is_422():
+    with TestClient(app) as c:
+        assert c.post("/parse", json={"text": "a " * 1500}).status_code == 422
+
+
+def test_rate_limit_returns_429_with_retry_after_and_health_stays_open():
+    small = FastAPI()
+    small.add_middleware(SecurityMiddleware, limiter=RateLimiter(3))
+
+    @small.get("/parse")
+    def _p():
+        return {"ok": True}
+
+    @small.get("/health")
+    def _h():
+        return {"ok": True}
+
+    with TestClient(small) as c:
+        assert [c.get("/parse").status_code for _ in range(3)] == [200, 200, 200]
+        r = c.get("/parse")
+        assert r.status_code == 429 and int(r.headers["retry-after"]) >= 1
+        assert all(c.get("/health").status_code == 200 for _ in range(10))
+
+
+def test_rate_limiter_window_moves():
+    now = [0.0]
+    rl = RateLimiter(2, window=60, clock=lambda: now[0])
+    assert rl.check("a") == 0 and rl.check("a") == 0
+    assert rl.check("a") > 0
+    assert rl.check("b") == 0                 # another client is not affected
+    now[0] = 61
+    assert rl.check("a") == 0                 # the window has passed
+
+
+def test_too_many_items_are_cut_and_flagged(monkeypatch):
+    import app.main as m
+    monkeypatch.setattr(m, "MAX_ITEMS", 1)
+    with TestClient(app) as c:
+        r = c.post("/parse", json={"text": "do kilo ata aur teen kilo cheeni"}).json()
+        assert len(r["items"]) == 1 and r["truncated"] and r["needs_review"]
+
+
+def test_no_cors_by_default():
+    with TestClient(app) as c:
+        r = c.options("/parse", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"})
+        assert "access-control-allow-origin" not in r.headers
+
+
+def test_docs_are_open_in_dev():
+    with TestClient(app) as c:
+        assert c.get("/docs").status_code == 200

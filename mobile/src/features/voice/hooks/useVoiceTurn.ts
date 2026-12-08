@@ -6,6 +6,7 @@
 import { useRef, useState, type Dispatch } from 'react';
 import { router } from 'expo-router';
 
+import { describeError } from '@/domain/apiError';
 import { useServices } from '@/data/ServicesProvider';
 import type { PendingCartItem } from '@/domain/cart';
 import { customItemToProductInput, draftFromSpoken, type CustomItemDraft } from '@/domain/customItem';
@@ -35,6 +36,8 @@ export function useVoiceTurn(dispatch: Dispatch<VoiceEvent>, speak: Speak, mount
   /** Goes up on every stop, so an answer that comes back late is thrown away. */
   const epochRef = useRef(0);
   const busyRef = useRef(false);
+  /** Cancels the server request when the screen closes (Task 13). */
+  const abortRef = useRef<AbortController | null>(null);
 
   /** Puts the items into the bill and goes to the Bill screen. */
   const finish = async (items: PendingCartItem[], text: string) => {
@@ -96,8 +99,10 @@ export function useVoiceTurn(dispatch: Dispatch<VoiceEvent>, speak: Speak, mount
       }
 
       dispatch({ type: 'MESSAGE', text: 'Rozzy samajh rahi hai…' });
-      const parsed = await parser.parse(sentence);
+      abortRef.current = new AbortController();
+      const parsed = await parser.parse(sentence, abortRef.current.signal);
       if (stale()) return;
+      const offlineAnswer = parsed.source === 'offline';
 
       if (!parsed.items || parsed.items.length === 0) {
         dispatch({ type: 'NOT_UNDERSTOOD' });
@@ -107,11 +112,14 @@ export function useVoiceTurn(dispatch: Dispatch<VoiceEvent>, speak: Speak, mount
 
       const catalogue = await products.list('');
       if (stale()) return;
+      if (offlineAnswer) {
+        // Task 14: the server was not reachable, the phone parser answered. Tell the shopkeeper to check.
+        dispatch({ type: 'MESSAGE', text: 'Internet nahi hai: phone ne samjha hai, har cheez check karein.' });
+      }
       await continueTurn(startTurn(parsed.items, catalogue));
     } catch (err) {
       if (stale()) return;
-      const why = err instanceof Error ? err.message : 'Server tak rasai nahi ho saki.';
-      dispatch({ type: 'FAILED', message: `Masla: ${why}. Likh kar bill banayein.` });
+      dispatch({ type: 'FAILED', message: describeError(err) });
       await speak('Server se rabta nahi ho saka. Likh kar bill banayein.', undefined, false);
     } finally {
       // a newer run may already be going: only the current run resets the lock
@@ -165,6 +173,8 @@ export function useVoiceTurn(dispatch: Dispatch<VoiceEvent>, speak: Speak, mount
   /** Drops the open question and any answer still on its way. */
   const reset = () => {
     epochRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
     busyRef.current = false;
     turnRef.current = null;
   };

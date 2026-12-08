@@ -1,6 +1,17 @@
 # API
 
-Base URL (dev): `http://localhost:8000`   |   Interactive docs: `/docs`
+Base URL (dev): `http://localhost:8000`   |   Interactive docs: `/docs` (off when `ROZZY_ENV=production`)
+
+Every endpoint is also available under `/v1` (`/v1/health`, `/v1/parse`). The app uses `/v1` and falls back to the old
+path on a 404. Every response has an `X-Request-ID` (the app sends its own, the server echoes it, or makes one) and
+security headers (see `docs/SECURITY.md`).
+
+| Status | Meaning |
+|---|---|
+| 413 | body larger than `ROZZY_MAX_BODY_BYTES` |
+| 422 | bad request (empty text, over 2000 characters) |
+| 429 | rate limit; `Retry-After` tells how many seconds to wait. `/health` is never limited |
+
 
 ## GET /health
 `{"status": "ok", "model": "rozzy_nlu_v3.joblib", "model_version": "v3", "model_sha256": "<64 hex>"}`. The backend refuses to start if the model file does not match its `.sha256` file.
@@ -26,6 +37,7 @@ Response:
 | `items[].confidence` | 0..1 | product confidence. Below 0.9 the item is flagged `needs_review` |
 | `items[].needs_review` | bool | **ask the user, do not add silently** |
 | `needs_review` | bool | true if any item needs review or no item was found |
+| `truncated` | bool (optional) | true when more than `ROZZY_MAX_ITEMS` items were found and the rest were dropped (then `needs_review` is true too) |
 
 Examples:
 
