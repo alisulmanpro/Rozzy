@@ -48,3 +48,19 @@ Examples:
 | `sawa kilo chai patti 600 rupaye kilo de hisab naal` | chai_patti, 1.25 kg, line_total 750 |
 | `50 rupee ki ilachi` | ilachi, price_type `total`, line_total 50 |
 | `do kilo gajar` | product `unknown`, surface `gajar`, needs_review true (gajar is not in the product list) |
+
+
+## Monitoring and sync endpoints (Tasks 16-18)
+All under `/v1` (some also without the prefix). Details: `docs/MONITORING.md`, `docs/SYNC.md`.
+
+| Endpoint | Auth | What |
+|---|---|---|
+| `GET /v1/ready` | none | 200 when the model is loaded (503 otherwise). `/v1/health` only says the process is alive |
+| `GET /metrics` | `Authorization: Bearer $ROZZY_METRICS_TOKEN` (required in production) | Prometheus text: requests by status, latency histogram, app events |
+| `POST /v1/events` | none | `{"events": [{"name", "props"}]}`, max 50, known names only, small values; answers 202 `{accepted, ignored}` |
+| `POST /v1/sync/register` | none | `{shop_id, name}` → 201 `{shop_id, token}`; 409 when the shop exists |
+| `GET /v1/sync/shop` | shop token | `{shop_id, name}` (a second phone checks its code with it) |
+| `POST /v1/sync/push` | shop token | `{records: [{entity, id, updated_at, data}]}`, max 100 → `{stored, ignored}` |
+| `GET /v1/sync/pull?since=&limit=` | shop token | `{records: [{seq, ...}], next, more}` |
+| `DELETE /v1/sync/shop` | shop token | erases the shop's cloud copy (204) |
+| `POST /v1/training/samples` | shop token | `{text, final_items}` → 202; stored without the shop id |

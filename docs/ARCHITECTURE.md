@@ -85,6 +85,14 @@ Decisions with their reasons: `docs/decisions/`.
   Roman Urdu message. Responses are checked with zod (`data/api/schemas.ts`).
 - `services.parser` is server first, phone parser as fallback: `docs/OFFLINE.md`. Security: `docs/SECURITY.md`.
 
+## Sync, monitoring, deploy (Tasks 15-18)
+
+- Speed: `docs/PERF.md`. Monitoring: `docs/MONITORING.md` (`data/telemetry/`, backend `observability.py`).
+- Cloud sync: database v5 outbox + triggers, `data/sync/` (records, engine, cloud), backend `app/sync/`:
+  `docs/SYNC.md`. The phone stays the source of truth; the cloud is a copy that other phones read.
+- Deploy: `backend/Dockerfile`, `docker-compose.yml`, `ops/` (Caddy, backup/restore), `docs/LOAD.md`,
+  `docs/DISASTER_RECOVERY.md`, `docs/SCALING.md`.
+
 ## Planned (not built yet)
 
 - Voice: Whisper on the server first, small on-device model later (needs offline plan).
