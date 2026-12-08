@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect } from 'expo-router';
 
 import Screen from '@/shared/components/Screen';
@@ -28,6 +29,11 @@ import {
   listCustomers,
   type CustomerRecord,
 } from '@/core/database/repositories/customerRepository';
+import {
+  clearCartDraft,
+  loadCartDraft,
+  saveCartDraft,
+} from '@/core/database/repositories/cartDraftRepository';
 import { formatPaisa } from '@/domain/money';
 import { formatQuantity } from '@/domain/quantity';
 import { consumePendingCartItems } from '@/shared/utils/pendingCartBridge';
@@ -41,6 +47,7 @@ import {
   releaseFixedTotal,
   type CartItem,
 } from './cart';
+import { cartKeyNumber, type BillDraft } from './billDraft';
 import {
   colors,
   fonts,
@@ -66,6 +73,71 @@ export default function BillScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  // B14: one id per bill, made when the screen opens. Saving twice with it gives back the same bill.
+  const clientBillIdRef = useRef(randomUUID());
+  // The lock is a ref, so a second tap in the same frame sees it at once (state would be one render late).
+  const savingRef = useRef(false);
+  const savedRef = useRef(false);
+  const draftLoadedRef = useRef(false);
+  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Cart draft: bring back what was on the screen before the app was killed.
+  useEffect(() => {
+    let active = true;
+
+    loadCartDraft<BillDraft>()
+      .then((draft) => {
+        if (!active || !draft || draft.cart.length === 0) return;
+
+        clientBillIdRef.current = draft.clientBillId;
+        cartKeyRef.current = Math.max(cartKeyRef.current, ...draft.cart.map((i) => cartKeyNumber(i.key)));
+        setCart((current) => [...draft.cart, ...current]);
+        setSelectedCustomer(draft.customer);
+        setDiscount(draft.discount);
+        setPaidAmount(draft.paidAmount);
+        setPaymentType(draft.paymentType);
+        setPaymentMethod(draft.paymentMethod);
+      })
+      .catch((err: unknown) => console.warn('Cart draft load failed:', err))
+      .finally(() => {
+        draftLoadedRef.current = true;
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // ...and keep it saved while the shopkeeper works.
+  useEffect(() => {
+    if (!draftLoadedRef.current || savedRef.current) return;
+
+    if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+
+    draftTimerRef.current = setTimeout(() => {
+      if (savedRef.current) return;
+
+      const write =
+        cart.length === 0
+          ? clearCartDraft()
+          : saveCartDraft<BillDraft>({
+              clientBillId: clientBillIdRef.current,
+              cart,
+              customer: selectedCustomer,
+              discount,
+              paidAmount,
+              paymentType,
+              paymentMethod,
+            });
+
+      write.catch((err: unknown) => console.warn('Cart draft save failed:', err));
+    }, 400);
+
+    return () => {
+      if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+    };
+  }, [cart, selectedCustomer, discount, paidAmount, paymentType, paymentMethod]);
 
   const loadData = useCallback(async () => {
     try {
@@ -139,6 +211,9 @@ export default function BillScreen() {
   };
 
   const executeSaveBill = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+
     try {
       setSaving(true);
       const bill = await createBill({
@@ -147,7 +222,12 @@ export default function BillScreen() {
         discountPaisa,
         paidPaisa,
         paymentMethod: paidPaisa > 0 ? paymentMethod : null,
+        clientBillId: clientBillIdRef.current,
       });
+
+      // the draft was deleted with the bill; make sure no late autosave writes it back
+      savedRef.current = true;
+      if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
 
       router.replace({
         pathname: '/bill-done',
@@ -159,12 +239,13 @@ export default function BillScreen() {
         err instanceof Error ? err.message : 'Koi masla aa gaya. Dobara try karein.',
       );
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   const saveBill = async () => {
-    if (saving) return;
+    if (savingRef.current) return;
     if (cart.length === 0) {
       Alert.alert('Bill khaali hai', 'Pehle kam az kam ek product add karein.');
       return;

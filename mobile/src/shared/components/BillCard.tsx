@@ -52,7 +52,10 @@ export default function BillCard({ bill, showDate = false }: BillCardProps) {
     : bill.itemsSummary;
 
   const itemCount = databaseBill ? bill.items.length : bill.itemCount;
-  const paymentLabel = databaseBill
+  const isCancelled = databaseBill && bill.bill_status === 'cancelled';
+  const paymentLabel = isCancelled
+    ? 'Cancelled'
+    : databaseBill
     ? bill.payment_status === 'paid'
       ? 'Paid'
       : bill.payment_status === 'partial'
@@ -81,7 +84,12 @@ export default function BillCard({ bill, showDate = false }: BillCardProps) {
 
       <View style={styles.right}>
         <Text style={styles.total}>{formatPaisa(databaseBill ? bill.total_paisa : rupeesToPaisa(bill.total))}</Text>
-        <Text style={[styles.tag, isPaid ? styles.tagPaid : styles.tagUdhaar]}>
+        <Text
+          style={[
+            styles.tag,
+            isCancelled ? styles.tagCancelled : isPaid ? styles.tagPaid : styles.tagUdhaar,
+          ]}
+        >
           {paymentLabel}
         </Text>
       </View>
@@ -153,4 +161,5 @@ const styles = StyleSheet.create({
   },
   tagPaid: { color: colors.successGreen },
   tagUdhaar: { color: colors.orangeText },
+  tagCancelled: { color: colors.textCaption },
 });

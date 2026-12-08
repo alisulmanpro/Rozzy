@@ -1,9 +1,11 @@
 import { randomUUID } from 'expo-crypto';
 
 import { getDatabase } from '../database';
+import { enqueueWrite, writeTransaction } from '../writeQueue';
 import { seedShopCatalogue } from './catalogueSeeder';
 
 const ACTIVE_SHOP_SETTING = 'active_shop_id';
+const SESSION_SETTING = 'session_active';
 
 export type Shop = {
   id: string;
@@ -33,7 +35,7 @@ export async function createShop(input: CreateShopInput): Promise<Shop> {
   const id = randomUUID();
   const now = new Date().toISOString();
 
-  await db.withTransactionAsync(async () => {
+  await writeTransaction(db, async () => {
     await db.runAsync(
       `INSERT INTO shops (
         id, name, city, language, bill_footer, created_at, updated_at
@@ -50,9 +52,11 @@ export async function createShop(input: CreateShopInput): Promise<Shop> {
     await db.runAsync(
       `INSERT OR REPLACE INTO device_settings (
         setting_key, setting_value, updated_at
-      ) VALUES (?, ?, ?)`,
+      ) VALUES (?, ?, ?), (?, '1', ?)`,
       ACTIVE_SHOP_SETTING,
       id,
+      now,
+      SESSION_SETTING,
       now,
     );
   });
@@ -66,13 +70,14 @@ export async function createShop(input: CreateShopInput): Promise<Shop> {
     throw new Error('Shop was saved but could not be retrieved.');
   }
 
-  // Seed the 37 canonical Pakistani grocery products into SQLite for the new shop
+  // Seed the catalogue Pakistani grocery products into SQLite for the new shop
   await seedShopCatalogue(id);
 
   return shop;
 }
 
-export async function getActiveShop(): Promise<Shop | null> {
+/** The shop this phone uses, logged in or not. Logout never forgets it (B16). */
+export async function getSavedShop(): Promise<Shop | null> {
   const db = await getDatabase();
 
   const setting = await db.getFirstAsync<{ setting_value: string }>(
@@ -90,12 +95,77 @@ export async function getActiveShop(): Promise<Shop | null> {
   );
 
   if (!shop) {
-    await db.runAsync(
+    await enqueueWrite(() => db.runAsync(
       'DELETE FROM device_settings WHERE setting_key = ?',
       ACTIVE_SHOP_SETTING,
-    );
+    ));
 
     return null;
+  }
+
+  return shop;
+}
+
+/** The shop of the logged-in session, or null after logout. */
+export async function getActiveShop(): Promise<Shop | null> {
+  const db = await getDatabase();
+
+  const session = await db.getFirstAsync<{ setting_value: string }>(
+    'SELECT setting_value FROM device_settings WHERE setting_key = ?',
+    SESSION_SETTING,
+  );
+
+  // No row = a phone from before Task 6, which was logged in.
+  if (session?.setting_value === '0') {
+    return null;
+  }
+
+  return getSavedShop();
+}
+
+async function writeSession(active: boolean): Promise<void> {
+  const db = await getDatabase();
+  await enqueueWrite(() => db.runAsync(
+    `INSERT OR REPLACE INTO device_settings (setting_key, setting_value, updated_at)
+     VALUES (?, ?, ?)`,
+    SESSION_SETTING,
+    active ? '1' : '0',
+    new Date().toISOString(),
+  ));
+}
+
+/**
+ * Logout: closes the session only. The shop, its bills, customers and the cart draft stay on the phone,
+ * and the next login opens the same shop.
+ */
+export async function endSession(): Promise<void> {
+  await writeSession(false);
+}
+
+/**
+ * Login: opens the saved shop again. Returns null when this phone has no shop yet (go to shop setup).
+ * A phone that lost its pointer with the old logout gets back the shop that has the most bills.
+ */
+export async function startSession(): Promise<Shop | null> {
+  const db = await getDatabase();
+  let shop = await getSavedShop();
+
+  if (!shop) {
+    shop = await db.getFirstAsync<Shop>(
+      `SELECT s.* FROM shops s
+       LEFT JOIN bills b ON b.shop_id = s.id
+       GROUP BY s.id
+       ORDER BY COUNT(b.id) DESC, s.created_at ASC
+       LIMIT 1`,
+    );
+
+    if (shop) {
+      await setActiveShop(shop.id);
+    }
+  }
+
+  if (shop) {
+    await writeSession(true);
   }
 
   return shop;
@@ -113,14 +183,14 @@ export async function setActiveShop(shopId: string): Promise<void> {
     throw new Error('Shop not found.');
   }
 
-  await db.runAsync(
+  await enqueueWrite(() => db.runAsync(
     `INSERT OR REPLACE INTO device_settings (
       setting_key, setting_value, updated_at
     ) VALUES (?, ?, ?)`,
     ACTIVE_SHOP_SETTING,
     shopId,
     new Date().toISOString(),
-  );
+  ));
 }
 
 export async function updateShopLanguage(
@@ -128,18 +198,10 @@ export async function updateShopLanguage(
   language: string,
 ): Promise<void> {
   const db = await getDatabase();
-  await db.runAsync(
+  await enqueueWrite(() => db.runAsync(
     `UPDATE shops SET language = ?, updated_at = ? WHERE id = ?`,
     language.trim(),
     new Date().toISOString(),
     shopId,
-  );
-}
-
-export async function clearActiveShop(): Promise<void> {
-  const db = await getDatabase();
-  await db.runAsync(
-    `DELETE FROM device_settings WHERE setting_key = ?`,
-    ACTIVE_SHOP_SETTING,
-  );
+  ));
 }

@@ -9,9 +9,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
-from rozzy_nlu import load_model, predict
+from rozzy_nlu import MODEL_NAME, MODEL_VERSION, load_model, predict, sha256_of
 
-DEFAULT_MODEL = pathlib.Path(__file__).resolve().parents[2] / "nlu" / "models" / "rozzy_nlu_model.joblib"
+DEFAULT_MODEL = pathlib.Path(__file__).resolve().parents[2] / "nlu" / "models" / MODEL_NAME
 MODEL_PATH = pathlib.Path(os.getenv("ROZZY_MODEL", DEFAULT_MODEL))
 _state: dict = {}
 
@@ -20,7 +20,9 @@ _state: dict = {}
 async def lifespan(app: FastAPI):
     if not MODEL_PATH.exists():
         raise RuntimeError(f"Model not found: {MODEL_PATH}. Run `python nlu/scripts/train.py` first.")
+    # load_model checks the file against <name>.sha256 and refuses a changed or half-copied model
     _state["model"] = load_model(MODEL_PATH)
+    _state["sha256"] = sha256_of(MODEL_PATH)
     yield
     _state.clear()
 
@@ -34,7 +36,8 @@ class ParseRequest(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "model": MODEL_PATH.name}
+    return {"status": "ok", "model": MODEL_PATH.name, "model_version": MODEL_VERSION,
+            "model_sha256": _state.get("sha256")}
 
 
 @app.post("/parse")

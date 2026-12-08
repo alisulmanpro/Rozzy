@@ -7,7 +7,7 @@ from rozzy_nlu import load_model, predict
 from rozzy_nlu.data_gen import UNIT_CHOICES
 from rozzy_nlu.products import CATALOGUE, CATALOGUE_PATH, CATEGORY, PA_EXTRA, PRODUCTS
 
-MODEL = pathlib.Path(__file__).resolve().parents[1] / "models" / "rozzy_nlu_model.joblib"
+MODEL = pathlib.Path(__file__).resolve().parents[1] / "models" / "rozzy_nlu_v3.joblib"
 needs_model = pytest.mark.skipif(not MODEL.exists(), reason="model file missing: run scripts/train.py")
 
 # how the shopkeeper says the product's own unit

@@ -118,5 +118,13 @@ describe('matchParsedItemToProduct', () => {
     const item = makeParsedItem({ product: 'ata', qty: 1, unit: 'mann', confidence: 0.85, needs_review: true });
     const res = matchParsedItemToProduct(item, mockCatalogue);
     expect(res.status).toBe('incompatible_unit');
+    expect(res.clarificationMessage).toContain('kilo ya gram mein batayein');
+  });
+
+  it.each(['seer', 'chhatank'] as const)('asks for kilo or gram when the shopkeeper says %s', (unit) => {
+    const item = makeParsedItem({ product: 'ata', qty: 2, unit, confidence: 1, needs_review: false });
+    const res = matchParsedItemToProduct(item, mockCatalogue);
+    expect(res.status).toBe('incompatible_unit');
+    expect(res.clarificationMessage).toContain(`${unit} har ilaqay mein alag hota hai`);
   });
 });

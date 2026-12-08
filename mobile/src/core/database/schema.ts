@@ -1,6 +1,47 @@
 // v3 (Task 2/20): quantities and stock are INTEGER milli-units of the family
 // base unit (kg, litre, piece, packet). See src/domain/quantity.ts.
-export const DATABASE_VERSION = 3;
+// v4 (Task 6/20): bills.client_bill_id (one bill per Save tap), bill cancel,
+// payments allocated to bills, cart draft, more indexes. See migrations/.
+//
+// INITIAL_SCHEMA_SQL is always the LATEST schema: a fresh install gets it directly.
+// An old database is moved up step by step by the files in migrations/.
+export const DATABASE_VERSION = 4;
+
+// Shared by the fresh schema and migration 004, so both are the same.
+export const V4_SQL = `
+CREATE UNIQUE INDEX idx_bills_client_bill_id
+  ON bills(shop_id, client_bill_id)
+  WHERE client_bill_id IS NOT NULL;
+
+CREATE INDEX idx_bills_shop_customer
+  ON bills(shop_id, customer_id, created_at);
+
+CREATE INDEX idx_customer_ledger_bill
+  ON customer_ledger(bill_id);
+
+CREATE TABLE bill_payments (
+  id TEXT PRIMARY KEY NOT NULL,
+  shop_id TEXT NOT NULL,
+  bill_id TEXT NOT NULL,
+  ledger_entry_id TEXT NOT NULL,
+  amount_paisa INTEGER NOT NULL CHECK (amount_paisa > 0),
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (bill_id, shop_id)
+    REFERENCES bills(id, shop_id) ON DELETE CASCADE,
+  FOREIGN KEY (ledger_entry_id)
+    REFERENCES customer_ledger(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_bill_payments_bill
+  ON bill_payments(bill_id);
+
+CREATE TABLE cart_drafts (
+  shop_id TEXT PRIMARY KEY NOT NULL,
+  payload_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE
+);
+`;
 
 export const INITIAL_SCHEMA_SQL = `
 CREATE TABLE shops (
@@ -84,6 +125,9 @@ CREATE TABLE bills (
   notes TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
+  client_bill_id TEXT,
+  cancelled_at TEXT,
+  cancel_reason TEXT,
   FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE,
   FOREIGN KEY (customer_id, shop_id)
     REFERENCES customers(id, shop_id),
@@ -181,4 +225,4 @@ CREATE INDEX idx_stock_movements_bill
 
 CREATE INDEX idx_customer_ledger_customer
   ON customer_ledger(shop_id, customer_id, created_at);
-`;
+${V4_SQL}`;

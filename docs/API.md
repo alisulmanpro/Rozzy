@@ -3,7 +3,7 @@
 Base URL (dev): `http://localhost:8000`   |   Interactive docs: `/docs`
 
 ## GET /health
-`{"status": "ok", "model": "rozzy_nlu_model.joblib"}`
+`{"status": "ok", "model": "rozzy_nlu_v3.joblib", "model_version": "v3", "model_sha256": "<64 hex>"}`. The backend refuses to start if the model file does not match its `.sha256` file.
 
 ## POST /parse
 Request: `{"text": "<1-2000 chars>"}`  (empty text => 422)
@@ -18,7 +18,7 @@ Response:
 | `items[].qty` | number \| null | 2, 0.5, 2.5 ... |
 | `items[].unit` | string \| null | `kg g L dozen piece packet pao chhatank seer mann ton` |
 | `items[].price` | number \| null | the number the shopkeeper said |
-| `items[].price_type` | `per_unit` \| `total` \| null | rate ("40 rupay kilo") or fixed amount ("50 rupee ki ilachi") |
+| `items[].price_type` | `per_unit` \| `total` \| null | rate ("40 rupay kilo") or fixed amount ("50 rupee ki ilachi"). D1: "ki/ka/ke" with a quantity is the rate ("3 kilo atta 100 rupee ki" = 100 per kg) |
 | `items[].price_per` | string \| null | what a `per_unit` price is per (kg, dozen...) |
 | `items[].qty_base` | `{value, unit}` \| null | qty in kg / L / piece / packet |
 | `items[].unit_price` | `{value, per}` \| null | price of one base unit |

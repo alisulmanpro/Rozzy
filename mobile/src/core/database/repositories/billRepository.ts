@@ -10,6 +10,7 @@ import { areSameFamily, parseQuantityMilli } from '@/domain/quantity';
 import type { ProductUnit } from '@/shared/data/products';
 
 import { getDatabase } from '../database';
+import { likeContains, writeTransaction } from '../writeQueue';
 import { getActiveShop } from './shopRepository';
 
 export type BillPaymentMethod = 'cash' | 'bank' | 'other';
@@ -53,6 +54,11 @@ export type CreateBillInput = {
   paidPaisa: Paisa;
   paymentMethod?: BillPaymentMethod | null;
   notes?: string;
+  /**
+   * Made once when the Bill screen opens (B14). Saving twice with the same id gives the
+   * same bill back instead of a second bill, so a double tap or a retry is safe.
+   */
+  clientBillId?: string;
 };
 
 export type BillItemRecord = {
@@ -81,6 +87,9 @@ export type BillRecord = {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  client_bill_id: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
   outstandingPaisa: number;
   items: BillItemRecord[];
 };
@@ -162,10 +171,25 @@ export async function createBill(
     throw new Error('Bill notes cannot exceed 1000 characters.');
   }
 
-  const billId = randomUUID();
+  const clientBillId = input.clientBillId?.trim() || null;
+  let billId = randomUUID();
   const now = new Date().toISOString();
 
-  await db.withTransactionAsync(async () => {
+  await writeTransaction(db, async () => {
+    if (clientBillId) {
+      const existing = await db.getFirstAsync<{ id: string }>(
+        `SELECT id FROM bills WHERE shop_id = ? AND client_bill_id = ?`,
+        shopId,
+        clientBillId,
+      );
+
+      if (existing) {
+        // Already saved by an earlier tap: give that bill back, change nothing.
+        billId = existing.id;
+        return;
+      }
+    }
+
     if (customerId) {
       const customer = await db.getFirstAsync<{ id: string }>(
         `SELECT id FROM customers
@@ -309,8 +333,9 @@ export async function createBill(
       `INSERT INTO bills (
         id, shop_id, bill_number, customer_id, bill_status,
         subtotal_paisa, discount_paisa, total_paisa, paid_paisa,
-        payment_status, payment_method, notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, 'finalized', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        payment_status, payment_method, notes, created_at, updated_at,
+        client_bill_id
+      ) VALUES (?, ?, ?, ?, 'finalized', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       billId,
       shopId,
       billNumber,
@@ -324,6 +349,7 @@ export async function createBill(
       input.notes?.trim() || null,
       now,
       now,
+      clientBillId,
     );
 
     for (let index = 0; index < preparedItems.length; index += 1) {
@@ -407,6 +433,9 @@ export async function createBill(
         now,
       );
     }
+
+    // The cart is now a bill: its saved draft goes in the same transaction.
+    await db.runAsync('DELETE FROM cart_drafts WHERE shop_id = ?', shopId);
   });
 
   const bill = await getBillById(billId);
@@ -474,20 +503,20 @@ export async function listBills(
      LEFT JOIN customers c
        ON c.id = b.customer_id AND c.shop_id = b.shop_id
      WHERE b.shop_id = ?
-       AND b.bill_status = 'finalized'
+       AND b.bill_status IN ('finalized', 'cancelled')
        AND (
          ? = ''
-         OR b.bill_number LIKE ?
-         OR c.name LIKE ?
-         OR c.phone LIKE ?
+         OR b.bill_number LIKE ? ESCAPE '\\'
+         OR c.name LIKE ? ESCAPE '\\'
+         OR c.phone LIKE ? ESCAPE '\\'
        )
      ORDER BY b.created_at DESC, b.rowid DESC
      LIMIT ? OFFSET ?`,
     shopId,
     normalizedSearch,
-    `%${normalizedSearch}%`,
-    `%${normalizedSearch}%`,
-    `%${normalizedSearch}%`,
+    likeContains(normalizedSearch),
+    likeContains(normalizedSearch),
+    likeContains(normalizedSearch),
     limit,
     offset,
   );
@@ -509,4 +538,135 @@ export async function listBills(
   }
 
   return bills;
+}
+
+export type CancelBillResult = {
+  bill: BillRecord;
+  /** Cash the customer already paid for this bill: the shopkeeper gives it back. */
+  refundPaisa: Paisa;
+};
+
+/**
+ * D4: cancel a saved bill. Nothing is deleted:
+ * - stock of every catalogue line comes back (a 'return' stock movement)
+ * - the udhaar still open on this bill is reversed in the customer's ledger (an 'adjustment' credit)
+ * - the bill stays in history as 'cancelled', with the time and reason
+ * Cancelling twice is refused.
+ */
+export async function cancelBill(billId: string, reason?: string): Promise<CancelBillResult> {
+  const db = await getDatabase();
+  const shopId = await requireActiveShopId();
+  const cleanReason = reason?.trim() || null;
+
+  if (cleanReason && cleanReason.length > 300) {
+    throw new Error('Cancel reason cannot exceed 300 characters.');
+  }
+
+  const now = new Date().toISOString();
+  let refundPaisa = 0;
+
+  await writeTransaction(db, async () => {
+    const bill = await db.getFirstAsync<BillRow>(
+      `SELECT * FROM bills WHERE id = ? AND shop_id = ?`,
+      billId,
+      shopId,
+    );
+
+    if (!bill) {
+      throw new Error('Bill not found.');
+    }
+
+    if (bill.bill_status === 'cancelled') {
+      throw new Error(`Bill ${bill.bill_number} pehle hi cancel ho chuka hai.`);
+    }
+
+    const items = await db.getAllAsync<BillItemRow>(
+      `SELECT id, bill_id, product_id, product_name, quantity_milli,
+              unit, unit_price_paisa, line_total_paisa
+       FROM bill_items
+       WHERE bill_id = ? AND shop_id = ?
+       ORDER BY rowid ASC`,
+      billId,
+      shopId,
+    );
+
+    for (const item of items) {
+      if (!item.product_id) continue;
+
+      const stock = await db.getFirstAsync<{
+        resulting_stock_milli: number;
+        previous_stock_milli: number;
+      }>(
+        `UPDATE products
+         SET stock_milli = stock_milli + ?, updated_at = ?
+         WHERE id = ? AND shop_id = ?
+         RETURNING
+           stock_milli AS resulting_stock_milli,
+           (stock_milli - ?) AS previous_stock_milli`,
+        item.quantity_milli,
+        now,
+        item.product_id,
+        shopId,
+        item.quantity_milli,
+      );
+
+      if (!stock) continue; // product row is gone; nothing to give back
+
+      await db.runAsync(
+        `INSERT INTO stock_movements (
+          id, shop_id, product_id, bill_id, movement_type,
+          quantity_milli, previous_stock_milli, resulting_stock_milli,
+          notes, created_at
+        ) VALUES (?, ?, ?, ?, 'return', ?, ?, ?, ?, ?)`,
+        randomUUID(),
+        shopId,
+        item.product_id,
+        billId,
+        item.quantity_milli,
+        stock.previous_stock_milli,
+        stock.resulting_stock_milli,
+        `Bill #${bill.bill_number} cancel`,
+        now,
+      );
+    }
+
+    const outstanding = bill.total_paisa - bill.paid_paisa;
+
+    if (outstanding > 0 && bill.customer_id) {
+      await db.runAsync(
+        `INSERT INTO customer_ledger (
+          id, shop_id, customer_id, bill_id, entry_type,
+          direction, amount_paisa, payment_method, notes, created_at
+        ) VALUES (?, ?, ?, ?, 'adjustment', 'credit', ?, NULL, ?, ?)`,
+        randomUUID(),
+        shopId,
+        bill.customer_id,
+        billId,
+        outstanding,
+        `Bill ${bill.bill_number} cancel: udhaar wapas`,
+        now,
+      );
+    }
+
+    await db.runAsync(
+      `UPDATE bills
+       SET bill_status = 'cancelled', cancelled_at = ?, cancel_reason = ?, updated_at = ?
+       WHERE id = ? AND shop_id = ?`,
+      now,
+      cleanReason,
+      now,
+      billId,
+      shopId,
+    );
+
+    refundPaisa = bill.paid_paisa;
+  });
+
+  const bill = await getBillById(billId);
+
+  if (!bill) {
+    throw new Error('Bill was cancelled but could not be retrieved.');
+  }
+
+  return { bill, refundPaisa };
 }

@@ -174,6 +174,7 @@ describe('matcher: things it must refuse', () => {
     );
 
     expect(match.status).toBe('incompatible_unit');
+    expect(match.clarificationMessage).toContain('kilo ya gram mein batayein');
   });
 
   it('refuses litre for a kg product', () => {

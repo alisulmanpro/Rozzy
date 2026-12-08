@@ -1,7 +1,12 @@
 import type { LinePricing } from '@/domain/billing';
 import { MoneyError, rupeesToPaisa } from '@/domain/money';
 import { areSameFamily, parseQuantityMilli } from '@/domain/quantity';
-import { areUnitsCompatible, reconcileNluUnit } from '@/shared/utils/units';
+import {
+  areUnitsCompatible,
+  isUnsupportedUnit,
+  reconcileNluUnit,
+  regionalUnitMessage,
+} from '@/shared/utils/units';
 import type { ProductRecord } from '@/core/database/repositories/productRepository';
 import { catalogueIdToName, type ProductUnit } from '@/shared/data/products';
 import type { ParsedItem } from '@/types';
@@ -204,7 +209,9 @@ export function matchParsedItemToProduct(
         product: selected,
         ...EMPTY_MATCH,
         candidateProducts: [selected],
-        clarificationMessage: `${selected.name} ke liye unit "${nluUnit}" samajh nahi aayi. Baraye meherbani unit dobara batayein.`,
+        clarificationMessage: isUnsupportedUnit(nluUnit)
+          ? regionalUnitMessage(selected.name, nluUnit)
+          : `${selected.name} ke liye unit "${nluUnit}" samajh nahi aayi. Baraye meherbani unit dobara batayein.`,
         reason: recon.reason || `Unit ${nluUnit} is unsupported or needs review.`,
       };
     }
@@ -272,7 +279,9 @@ export function matchParsedItemToProduct(
           product: selected,
           ...EMPTY_MATCH,
           candidateProducts: [selected],
-          clarificationMessage: `${selected.name} ke rate ki unit "${parsedItem.price_per}" samajh nahi aayi. Baraye meherbani dobara batayein.`,
+          clarificationMessage: isUnsupportedUnit(parsedItem.price_per)
+            ? regionalUnitMessage(selected.name, parsedItem.price_per)
+            : `${selected.name} ke rate ki unit "${parsedItem.price_per}" samajh nahi aayi. Baraye meherbani dobara batayein.`,
           reason: perRecon.reason || `Price unit ${parsedItem.price_per} is unsupported.`,
         };
       }

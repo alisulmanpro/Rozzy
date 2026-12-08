@@ -54,7 +54,7 @@ Rule for the app: **if `needs_review` is true, ask the shopkeeper. Never add the
 
 | Part | State |
 |---|---|
-| Text NLU model (`nlu/`) | ✅ Working. 98.9% full-sentence match on the synthetic test set (see limits below) |
+| Text NLU model (`nlu/`) | ✅ Working. 98.0% full-sentence match on the synthetic test set (v3, with no-"aur" and speech-to-text noise) (see limits below) |
 | Backend API (`backend/`) | ✅ Minimal: `/health`, `/parse` |
 | Mobile app (`mobile/`) | 🚧 Working Expo app (billing, products, SQLite, voice screen), but still has known bugs. See `task.md` for the cleanup plan. |
 | Automated checks (CI) | ✅ GitHub Actions runs pytest + mobile typecheck, lint and Jest on every pull request |
@@ -62,7 +62,7 @@ Rule for the app: **if `needs_review` is true, ask the shopkeeper. Never add the
 | Intents (undo, remove, total, confirm) | ⏳ Not started |
 | Cloud sync / Postgres | ⏳ Later |
 
-> ⚠️ The 98.9% is measured on **synthetic** data made by our own generator. Real shopkeepers will score lower.
+> ⚠️ The 98.0% is measured on **synthetic** data made by our own generator. Real shopkeepers will score lower.
 > Collecting real sentences (and a hand-written test set) is a top priority. See `docs/NLU.md`.
 
 ## Tech stack
@@ -120,7 +120,7 @@ Open http://localhost:8000/docs and try `POST /parse`, or from a second terminal
 python nlu/scripts/try_it.py "10 kilo ata 160 rupee kilo k hisab se"
 ```
 
-A trained model is already included at `nlu/models/rozzy_nlu_model.joblib`, so you do not need to train anything to start.
+A trained model is already included at `nlu/models/rozzy_nlu_v3.joblib`, so you do not need to train anything to start.
 
 ### 3. Mobile app
 
@@ -139,7 +139,7 @@ LAN IP, e.g. `http://192.168.1.5:8000`, and keep phone and PC on the same Wi-Fi.
 
 ```bash
 python nlu/scripts/generate_data.py      # makes nlu/data/Train.csv (100K rows, 70 MB, git-ignored) and Test.csv
-python nlu/scripts/train.py              # ~2 minutes; saves nlu/models/rozzy_nlu_model.joblib and prints Test results
+python nlu/scripts/train.py              # ~2 minutes; saves nlu/models/rozzy_nlu_v3.joblib and prints Test results
 python nlu/scripts/evaluate.py nlu/data/Test_human.csv   # your own hand-written test file
 ```
 

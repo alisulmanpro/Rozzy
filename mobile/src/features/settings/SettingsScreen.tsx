@@ -16,7 +16,7 @@ import Card from '@/shared/components/Card';
 import Screen from '@/shared/components/Screen';
 import SegmentedControl from '@/shared/components/SegmentedControl';
 import {
-  clearActiveShop,
+  endSession,
   getActiveShop,
   updateShopLanguage,
   type Shop,
@@ -113,7 +113,7 @@ export default function SettingsScreen() {
       const res = await testApiConnection(serverAddress);
       if (res.ok) {
         setServerStatusMessage(
-          `Rabta kamiyab! Model: ${res.model ?? 'rozzy_nlu_model.joblib'} (Status: ${res.status})`,
+          `Rabta kamiyab! Model: ${res.model ?? 'rozzy_nlu_v3.joblib'} (Status: ${res.status})`,
         );
       } else {
         setServerStatusMessage(`Rabta fail: ${res.error}`);
@@ -130,7 +130,7 @@ export default function SettingsScreen() {
   const handleLogout = () => {
     Alert.alert(
       'Logout',
-      'Kya aap dukaan se logout karna chahte hain?',
+      'Kya aap logout karna chahte hain? Dukaan ka sara data phone mein mehfooz rahega.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -138,7 +138,7 @@ export default function SettingsScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              await clearActiveShop();
+              await endSession();
               router.replace('/login');
             } catch (err) {
               console.error('Logout error:', err);

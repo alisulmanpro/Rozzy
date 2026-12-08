@@ -4,6 +4,7 @@ import { rupeesToPaisa } from '@/domain/money';
 import { MILLI_PER_UNIT } from '@/domain/quantity';
 import { products } from '@/shared/data/products';
 import { getDatabase } from '../database';
+import { writeTransaction } from '../writeQueue';
 
 /**
  * Seeds the canonical Pakistani grocery products into SQLite for the specified shop.
@@ -15,7 +16,7 @@ import { getDatabase } from '../database';
  *    This ensures that shops with existing custom or partial products receive missing catalogue items without
  *    overwriting, resetting, or duplicating any existing merchant inventory or custom pricing.
  * 3. Shop isolation: Each product row gets a unique UUID and is strictly scoped to `shop_id`.
- * 4. Transactional atomicity: All inserts happen inside `db.withTransactionAsync`.
+ * 4. Transactional atomicity: All inserts happen inside `writeTransaction` (one write at a time).
  *
  * @param shopId The shop ID to populate
  * @param initialStock Default initial stock (default: 0 to prevent phantom inventory)
@@ -53,7 +54,7 @@ export async function seedShopCatalogue(
   const now = new Date().toISOString();
   let count = 0;
 
-  await db.withTransactionAsync(async () => {
+  await writeTransaction(db, async () => {
     for (const item of missingProducts) {
       const id = randomUUID();
       const pricePaisa = rupeesToPaisa(item.price);

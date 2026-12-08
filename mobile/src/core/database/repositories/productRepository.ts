@@ -5,6 +5,7 @@ import { MAX_QUANTITY_MILLI } from '@/domain/quantity';
 import type { ProductUnit } from '@/shared/data/products';
 
 import { getDatabase } from '../database';
+import { enqueueWrite } from '../writeQueue';
 import { getActiveShop } from './shopRepository';
 
 export type ProductRecord = {
@@ -138,7 +139,7 @@ export async function createProduct(
     ),
   ];
 
-  await db.runAsync(
+  await enqueueWrite(() => db.runAsync(
     `INSERT INTO products (
       id, shop_id, name, aliases_json, barcode, unit,
       price_paisa, stock_milli, low_stock_milli,
@@ -155,7 +156,7 @@ export async function createProduct(
     input.lowStockMilli ?? 0,
     now,
     now,
-  );
+  ));
 
   const product = await getProductById(id);
 
@@ -230,7 +231,7 @@ export async function updateProduct(
     ),
   ];
 
-  const result = await db.runAsync(
+  const result = await enqueueWrite(() => db.runAsync(
     `UPDATE products SET
       name = ?,
       aliases_json = ?,
@@ -251,7 +252,7 @@ export async function updateProduct(
     now,
     productId,
     shopId,
-  );
+  ));
 
   if (result.changes === 0) {
     throw new Error('Product not found in the active shop.');
@@ -270,14 +271,14 @@ export async function deleteProduct(productId: string): Promise<void> {
   const db = await getDatabase();
   const shopId = await requireActiveShopId();
 
-  const result = await db.runAsync(
+  const result = await enqueueWrite(() => db.runAsync(
     `UPDATE products
      SET is_active = 0, updated_at = ?
      WHERE id = ? AND shop_id = ? AND is_active = 1`,
     new Date().toISOString(),
     productId,
     shopId,
-  );
+  ));
 
   if (result.changes === 0) {
     throw new Error('Product not found in the active shop.');
