@@ -152,3 +152,17 @@ def test_ready_and_json_formatter(client):
     assert client.get("/v1/ready").json() == {"status": "ready"}
     line = JsonFormatter().format(logging.LogRecord("x", logging.INFO, "f", 1, "hello", None, None))
     assert json.loads(line)["msg"] == "hello"
+
+
+# ---- Task 18: parse cache ----
+def test_same_sentence_is_answered_from_the_cache_and_is_not_shared(client, monkeypatch):
+    import app.main as m
+    calls = []
+    real = m.predict
+    monkeypatch.setattr(m, "predict", lambda model, text: calls.append(text) or real(model, text))
+    m._parse_frozen.cache_clear()
+    a = client.post("/v1/parse", json={"text": "do kilo ata 40 rupee"}).json()
+    b = client.post("/v1/parse", json={"text": "do kilo ata 40 rupee"}).json()
+    assert a == b and len(calls) == 1
+    a["items"].clear()                                  # changing a response never changes the cache
+    assert client.post("/v1/parse", json={"text": "do kilo ata 40 rupee"}).json()["items"]

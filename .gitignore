@@ -24,3 +24,5 @@ nlu/data/Train.csv
 # Local dev databases
 *.db
 *.db-journal
+ops/backups/
+ops/*.log

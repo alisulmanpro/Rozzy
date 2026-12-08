@@ -1,4 +1,6 @@
 """Task 17: sync API rules (docs/SYNC.md) on a throw-away SQLite database."""
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -6,7 +8,9 @@ from fastapi.testclient import TestClient
 @pytest.fixture
 def api(tmp_path, monkeypatch):
     from app.sync import db as sdb, routes
-    engine = sdb.make_engine(f"sqlite:///{tmp_path}/t.db")
+    # TEST_DATABASE_URL=postgresql+psycopg://... runs the same tests on a real PostgreSQL (docs/LOAD.md)
+    engine = sdb.make_engine(os.getenv("TEST_DATABASE_URL") or f"sqlite:///{tmp_path}/t.db")
+    sdb.Base.metadata.drop_all(engine)
     sdb.Base.metadata.create_all(engine)
     monkeypatch.setattr(routes, "SessionLocal", sdb.sessionmaker(bind=engine, expire_on_commit=False))
     from app.main import app

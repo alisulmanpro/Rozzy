@@ -47,7 +47,7 @@ class TrainingSample(Base):
 
 def make_engine(url=None):
     url = url or DATABASE_URL
-    kwargs = {"connect_args": {"check_same_thread": False}} if url.startswith("sqlite") else {"pool_size": 5, "pool_pre_ping": True}
+    kwargs = {"connect_args": {"check_same_thread": False}} if url.startswith("sqlite") else {"pool_size": int(os.getenv("ROZZY_DB_POOL", "5")), "max_overflow": 5, "pool_pre_ping": True}
     return create_engine(url, **kwargs)
 
 

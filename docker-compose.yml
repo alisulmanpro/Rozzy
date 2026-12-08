@@ -1,0 +1,57 @@
+# Task 18:  docker compose up --build
+# api (gunicorn) + postgres + caddy (HTTPS in front). For a first real deploy on one VPS.
+# Copy .env.example to .env and fill the secrets before `up`.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rozzy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: rozzy
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./ops/backups:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rozzy -d rozzy"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      ROZZY_DATABASE_URL: postgresql+psycopg://rozzy:${POSTGRES_PASSWORD}@db:5432/rozzy
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    restart: unless-stopped
+    environment:
+      ROZZY_DATABASE_URL: postgresql+psycopg://rozzy:${POSTGRES_PASSWORD}@db:5432/rozzy
+      ROZZY_METRICS_TOKEN: ${ROZZY_METRICS_TOKEN:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      ROZZY_RELEASE: ${ROZZY_RELEASE:-}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    deploy:
+      replicas: ${API_REPLICAS:-1}
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      ROZZY_DOMAIN: ${ROZZY_DOMAIN:?set ROZZY_DOMAIN in .env}
+    volumes:
+      - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  caddy_data:

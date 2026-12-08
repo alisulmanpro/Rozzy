@@ -32,15 +32,38 @@ export const offlineParser: SentenceParser = {
 /** These mean "the server is not available right now", so the phone parser may answer instead. */
 const FALLBACK_KINDS = new Set(['offline', 'timeout', 'server', 'rateLimited', 'badResponse']);
 
-export function withFallback(primary: SentenceParser, fallback: SentenceParser): SentenceParser {
+export type BreakerOptions = {
+  /** In a row: this many failures open the breaker. */
+  failureThreshold?: number;
+  /** While open, the primary is not tried (the phone parser answers at once). */
+  openMs?: number;
+  now?: () => number;
+};
+
+/**
+ * Task 18: simple circuit breaker. When the server failed 3 times in a row, stop waiting for it for 60 s
+ * (each try can cost seconds of timeout) and answer from the phone. After that one request tries the server again.
+ */
+export function withFallback(primary: SentenceParser, fallback: SentenceParser, opts: BreakerOptions = {}): SentenceParser {
+  const { failureThreshold = 3, openMs = 60_000, now = Date.now } = opts;
+  let failures = 0;
+  let openUntil = 0;
+
   return {
     name: `${primary.name}+${fallback.name}`,
     async parse(text, signal) {
+      if (now() < openUntil) return fallback.parse(text, signal);
       try {
-        return await primary.parse(text, signal);
+        const result = await primary.parse(text, signal);
+        failures = 0;
+        return result;
       } catch (err) {
         if (signal?.aborted) throw err;
-        if (err instanceof ApiError && FALLBACK_KINDS.has(err.kind)) return fallback.parse(text, signal);
+        if (err instanceof ApiError && FALLBACK_KINDS.has(err.kind)) {
+          failures += 1;
+          if (failures >= failureThreshold) openUntil = now() + openMs;
+          return fallback.parse(text, signal);
+        }
         throw err;
       }
     },
