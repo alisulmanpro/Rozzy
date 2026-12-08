@@ -1,0 +1,81 @@
+name: Release (mobile)
+
+# Task 20.  Needs the repository secret EXPO_TOKEN (Expo account > Access tokens).
+#   tag vX.Y.Z   -> staging build (store format) and upload to the Play "internal testing" track
+#   manual run   -> choose production build (+ optional submit as a DRAFT release in Play Console)
+# Nothing here goes live to users by itself: a production release is a draft that a person publishes in Play Console.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'EAS build profile'
+        type: choice
+        options: [staging, production]
+        default: staging
+      submit:
+        description: 'Upload to Google Play after the build'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: EAS build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # production builds wait for an approval in GitHub: Settings > Environments > production > Required reviewers
+    environment: ${{ inputs.profile == 'production' && 'production' || 'staging' }}
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      PROFILE: ${{ inputs.profile || 'staging' }}
+      SUBMIT_INPUT: ${{ inputs.submit }}
+      EVENT: ${{ github.event_name }}
+    steps:
+      - name: Check the token exists
+        run: test -n "$EXPO_TOKEN" || { echo "::error::Add the EXPO_TOKEN secret first (docs/RELEASE.md)"; exit 1; }
+
+      - uses: actions/checkout@v7
+
+      # a tag v1.2.0 must match "version" in mobile/app.json, so the store version is never a surprise
+      - name: Tag matches app version
+        if: github.event_name == 'push'
+        run: |
+          APP_VERSION="$(node -p "require('./app.json').expo.version")"
+          [ "v$APP_VERSION" = "${GITHUB_REF_NAME}" ] || { echo "::error::Tag ${GITHUB_REF_NAME} does not match app.json version $APP_VERSION"; exit 1; }
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: mobile/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      # never ship a build whose checks fail
+      - name: Typecheck, lint, test
+        run: |
+          pnpm run typecheck
+          pnpm run lint
+          pnpm test
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build on EAS (waits for the result)
+        run: |
+          SUBMIT=""
+          if [ "$EVENT" = "push" ] || [ "$SUBMIT_INPUT" = "true" ]; then SUBMIT="--auto-submit"; fi
+          eas build --platform android --profile "$PROFILE" --non-interactive $SUBMIT

@@ -1,0 +1,13 @@
+# Shared steps: fresh install, set up a shop. Used by the other flows.
+appId: com.miansemab.rozzy.dev
+---
+- clearState
+- launchApp
+- tapOn: "Dukaan kholein"
+- tapOn: "Dukaan ka naam"
+- inputText: "E2E Test Store"
+- tapOn: "Shehar"
+- inputText: "Multan"
+- hideKeyboard
+- tapOn: "Shuru karein"
+- assertVisible: "Naya Bill"

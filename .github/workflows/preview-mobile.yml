@@ -1,0 +1,59 @@
+name: Preview build (mobile)
+
+# Task 20: on a pull request that changes the app, build an installable APK (staging backend) so a person can try it.
+# Needs the repository secret EXPO_TOKEN. Pull requests from forks never get secrets, so they are skipped.
+on:
+  pull_request:
+    paths: ['mobile/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: Skip quietly without a token
+        id: gate
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "No EXPO_TOKEN secret: preview build skipped."; echo "run=no" >> "$GITHUB_OUTPUT"; else echo "run=yes" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v7
+        if: steps.gate.outputs.run == 'yes'
+
+      - uses: pnpm/action-setup@v6
+        if: steps.gate.outputs.run == 'yes'
+        with:
+          package_json_file: mobile/package.json
+
+      - uses: actions/setup-node@v7
+        if: steps.gate.outputs.run == 'yes'
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+        if: steps.gate.outputs.run == 'yes'
+
+      - uses: expo/expo-github-action@v8
+        if: steps.gate.outputs.run == 'yes'
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # --no-wait: the build runs on EAS; the link is in the log and on expo.dev
+      - name: Start the preview build
+        if: steps.gate.outputs.run == 'yes'
+        run: eas build --platform android --profile preview --non-interactive --no-wait

@@ -1,0 +1,294 @@
+{
+  "endpoint": "POST /v1/parse",
+  "cases": [
+    {
+      "request": {
+        "text": "do kilo ata 40 rupee, or chawal 40 rupe"
+      },
+      "response": {
+        "text": "do kilo ata 40 rupee, or chawal 40 rupe",
+        "language_guess": "Roman_Urdu",
+        "language_confidence": 0.981,
+        "items": [
+          {
+            "product": "ata",
+            "surface": "ata",
+            "qty": 2,
+            "unit": "kg",
+            "price": 40,
+            "price_type": "per_unit",
+            "price_per": "kg",
+            "confidence": 1.0,
+            "needs_review": false,
+            "qty_base": {
+              "value": 2.0,
+              "unit": "kg"
+            },
+            "unit_price": {
+              "value": 40.0,
+              "per": "kg"
+            },
+            "line_total": 80.0
+          },
+          {
+            "product": "chawal",
+            "surface": "chawal",
+            "qty": null,
+            "unit": null,
+            "price": 40,
+            "price_type": "per_unit",
+            "price_per": null,
+            "confidence": 1.0,
+            "needs_review": false,
+            "qty_base": null,
+            "unit_price": null,
+            "line_total": null
+          }
+        ],
+        "needs_review": false
+      }
+    },
+    {
+      "request": {
+        "text": "2 ande 120 rupe dargen k hisab se"
+      },
+      "response": {
+        "text": "2 ande 120 rupe dargen k hisab se",
+        "language_guess": "Roman_Urdu",
+        "language_confidence": 0.894,
+        "items": [
+          {
+            "product": "anday",
+            "surface": "ande",
+            "qty": 2,
+            "unit": "piece",
+            "price": 120,
+            "price_type": "per_unit",
+            "price_per": "dozen",
+            "confidence": 1.0,
+            "needs_review": false,
+            "qty_base": {
+              "value": 2.0,
+              "unit": "piece"
+            },
+            "unit_price": {
+              "value": 10.0,
+              "per": "piece"
+            },
+            "line_total": 20.0
+          }
+        ],
+        "needs_review": false
+      }
+    },
+    {
+      "request": {
+        "text": "sawa kilo chai patti 600 rupaye kilo de hisab naal"
+      },
+      "response": {
+        "text": "sawa kilo chai patti 600 rupaye kilo de hisab naal",
+        "language_guess": "Roman_Punjabi",
+        "language_confidence": 0.884,
+        "items": [
+          {
+            "product": "chai_patti",
+            "surface": "chai patti",
+            "qty": 1.25,
+            "unit": "kg",
+            "price": 600,
+            "price_type": "per_unit",
+            "price_per": "kg",
+            "confidence": 1.0,
+            "needs_review": false,
+            "qty_base": {
+              "value": 1.25,
+              "unit": "kg"
+            },
+            "unit_price": {
+              "value": 600.0,
+              "per": "kg"
+            },
+            "line_total": 750.0
+          }
+        ],
+        "needs_review": false
+      }
+    },
+    {
+      "request": {
+        "text": "do kilo gajar"
+      },
+      "response": {
+        "text": "do kilo gajar",
+        "language_guess": "Roman_Urdu",
+        "language_confidence": 0.645,
+        "items": [
+          {
+            "product": "unknown",
+            "surface": "gajar",
+            "qty": 2,
+            "unit": "kg",
+            "price": null,
+            "price_type": null,
+            "price_per": null,
+            "confidence": 0.332,
+            "needs_review": true,
+            "qty_base": {
+              "value": 2.0,
+              "unit": "kg"
+            },
+            "unit_price": null,
+            "line_total": null
+          }
+        ],
+        "needs_review": true
+      }
+    },
+    {
+      "request": {
+        "text": "adha kilo cheeni 150 ki"
+      },
+      "response": {
+        "text": "adha kilo cheeni 150 ki",
+        "language_guess": "Roman_Urdu",
+        "language_confidence": 0.91,
+        "items": [
+          {
+            "product": "cheeni",
+            "surface": "cheeni",
+            "qty": 0.5,
+            "unit": "kg",
+            "price": 150,
+            "price_type": "per_unit",
+            "price_per": "kg",
+            "confidence": 1.0,
+            "needs_review": false,
+            "qty_base": {
+              "value": 0.5,
+              "unit": "kg"
+            },
+            "unit_price": {
+              "value": 150.0,
+              "per": "kg"
+            },
+            "line_total": 75.0
+          }
+        ],
+        "needs_review": false
+      }
+    },
+    {
+      "request": {
+        "text": "teen packet biscuit 30 rupay wale"
+      },
+      "response": {
+        "text": "teen packet biscuit 30 rupay wale",
+        "language_guess": "Roman_Urdu",
+        "language_confidence": 0.975,
+        "items": [
+          {
+            "product": "biscuit",
+            "surface": "biscuit",
+            "qty": 3,
+            "unit": "packet",
+            "price": 30,
+            "price_type": "per_unit",
+            "price_per": "packet",
+            "confidence": 1.0,
+            "needs_review": false,
+            "qty_base": {
+              "value": 3.0,
+              "unit": "packet"
+            },
+            "unit_price": {
+              "value": 30.0,
+              "per": "packet"
+            },
+            "line_total": 90.0
+          },
+          {
+            "product": "unknown",
+            "surface": "wale",
+            "qty": null,
+            "unit": null,
+            "price": null,
+            "price_type": null,
+            "price_per": null,
+            "confidence": 0.229,
+            "needs_review": true,
+            "qty_base": null,
+            "unit_price": null,
+            "line_total": null
+          }
+        ],
+        "needs_review": true
+      }
+    },
+    {
+      "request": {
+        "text": "panj kilo aaloo 60 rupaye kilo"
+      },
+      "response": {
+        "text": "panj kilo aaloo 60 rupaye kilo",
+        "language_guess": "Roman_Punjabi",
+        "language_confidence": 0.973,
+        "items": [
+          {
+            "product": "aloo",
+            "surface": "aaloo",
+            "qty": 5,
+            "unit": "kg",
+            "price": 60,
+            "price_type": "per_unit",
+            "price_per": "kg",
+            "confidence": 1.0,
+            "needs_review": false,
+            "qty_base": {
+              "value": 5.0,
+              "unit": "kg"
+            },
+            "unit_price": {
+              "value": 60.0,
+              "per": "kg"
+            },
+            "line_total": 300.0
+          }
+        ],
+        "needs_review": false
+      }
+    },
+    {
+      "request": {
+        "text": "ek dozen kele 200 ka"
+      },
+      "response": {
+        "text": "ek dozen kele 200 ka",
+        "language_guess": "Roman_Urdu",
+        "language_confidence": 0.826,
+        "items": [
+          {
+            "product": "kela",
+            "surface": "kele",
+            "qty": 1,
+            "unit": "dozen",
+            "price": 200,
+            "price_type": "per_unit",
+            "price_per": "dozen",
+            "confidence": 1.0,
+            "needs_review": false,
+            "qty_base": {
+              "value": 12.0,
+              "unit": "piece"
+            },
+            "unit_price": {
+              "value": 16.67,
+              "per": "piece"
+            },
+            "line_total": 200.0
+          }
+        ],
+        "needs_review": false
+      }
+    }
+  ]
+}

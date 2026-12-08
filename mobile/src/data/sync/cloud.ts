@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { getApiUrl } from '@/data/api/client';
 import { request } from '@/data/api/http';
 import { getDatabase } from '@/data/db/database';
+import { isEnabled } from '@/data/featureFlags';
 import { adoptSyncedShop, getActiveShop } from '@/data/repositories/shopRepository';
 import { ApiError } from '@/domain/apiError';
 
@@ -97,6 +98,8 @@ export const cloud = {
   },
 
   async syncNow(): Promise<CloudStatus> {
+    // Task 20 kill switch: the server can pause sync for everyone (docs/RELEASE.md)
+    if (!isEnabled('sync')) throw new Error('Cloud backup abhi kuch der ke liye band hai. Aapka data phone par mehfooz hai.');
     const db = await getDatabase();
     const token = await SecureStore.getItemAsync(TOKEN_KEY);
     if (!token) throw new Error('Cloud backup band hai.');

@@ -4,14 +4,54 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "base": {
+      "env": { "EXPO_PUBLIC_APP_ENV": "development" }
+    },
     "development": {
+      "extends": "base",
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "channel": "development",
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "development",
+        "EXPO_PUBLIC_API_URL": "http://10.0.2.2:8000"
+      }
+    },
+    "e2e": {
+      "extends": "base",
+      "distribution": "internal",
+      "channel": "development",
+      "android": { "buildType": "apk" },
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "development",
+        "EXPO_PUBLIC_E2E": "1",
+        "EXPO_PUBLIC_API_URL": "https://staging-api.rozzy.example"
+      }
     },
     "preview": {
-      "distribution": "internal"
+      "extends": "base",
+      "distribution": "internal",
+      "channel": "staging",
+      "android": { "buildType": "apk" },
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "staging",
+        "EXPO_PUBLIC_API_URL": "https://staging-api.rozzy.example"
+      }
+    },
+    "staging": {
+      "extends": "base",
+      "distribution": "store",
+      "channel": "staging",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "staging",
+        "EXPO_PUBLIC_API_URL": "https://staging-api.rozzy.example"
+      }
     },
     "production": {
+      "extends": "base",
+      "distribution": "store",
+      "channel": "production",
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_APP_ENV": "production",
@@ -20,6 +60,11 @@
     }
   },
   "submit": {
-    "production": {}
+    "staging": {
+      "android": { "track": "internal", "releaseStatus": "completed" }
+    },
+    "production": {
+      "android": { "track": "production", "releaseStatus": "draft" }
+    }
   }
 }

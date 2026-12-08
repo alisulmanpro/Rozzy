@@ -1,0 +1,59 @@
+name: OTA update (mobile)
+
+# Task 20: send a JavaScript-only fix to phones without a new store release (EAS Update).
+# Only for changes that need NO new native code. Phones take an update only if the app version
+# (runtimeVersion) matches. Roll out to staging first, then production.
+# Roll back: run `eas update:rollback` (docs/RELEASE.md), or publish the previous commit again.
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Channel'
+        type: choice
+        options: [staging, production]
+        default: staging
+      message:
+        description: 'What changed (shown on expo.dev)'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.channel }}
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      # the update must be built with the same environment values as the store build of that channel
+      EXPO_PUBLIC_APP_ENV: ${{ inputs.channel }}
+      EXPO_PUBLIC_API_URL: ${{ inputs.channel == 'production' && 'https://api.rozzy.example' || 'https://staging-api.rozzy.example' }}
+    steps:
+      - run: test -n "$EXPO_TOKEN" || { echo "::error::Add the EXPO_TOKEN secret first (docs/RELEASE.md)"; exit 1; }
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: mobile/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          pnpm run typecheck
+          pnpm run lint
+          pnpm test
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      # the message is passed through an environment variable, never pasted into the shell command
+      - run: eas update --channel "$CHANNEL" --message "$MESSAGE" --non-interactive
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          MESSAGE: ${{ inputs.message }}

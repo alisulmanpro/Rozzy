@@ -1,0 +1,8 @@
+# Day 1 of a shopkeeper. Each flow starts from a clean install, so they run one after another.
+appId: com.miansemab.rozzy.dev
+---
+- runFlow: 01-shop-setup.yaml
+- runFlow: 02-add-product.yaml
+- runFlow: 03-manual-bill.yaml
+- runFlow: 04-voice-bill.yaml
+- runFlow: 05-udhaar-payment.yaml

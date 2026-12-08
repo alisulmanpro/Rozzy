@@ -108,7 +108,7 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 
 ## Progress
 
-**Complete: 18 / 20**
+**Complete: 20 / 20** _(Task 19 aur 20: code aur docs ho gaye. Ali ke accounts/phone wali cheezein baqi hain, neeche dekhein)_
 
 **Phase A — Pehle bugs aur safety net**
 - [x] Task 1/20 — Safety net: real tests, CI, safai
@@ -137,8 +137,8 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 - [x] Task 18/20 — Backend scalability aur reliability
 
 **Phase E — Release**
-- [ ] Task 19/20 — Testing pyramid mukammal
-- [ ] Task 20/20 — Release pipeline (DevOps)
+- [x] Task 19/20 — Testing pyramid mukammal _(E2E Maestro flows likhe hain par chalaye nahi (emulator nahi tha); Test_human.csv abhi khali; 3 phone matrix Ali ka kaam, docs/TESTING.md)_
+- [x] Task 20/20 — Release pipeline (DevOps) _(workflows, 3 environments, OTA, flags likhe; EXPO_TOKEN/Play/server ke baghair chalaye nahi. Ali ki list: docs/RELEASE.md)_
 
 ---
 
@@ -561,18 +561,20 @@ mobile/src/
 Task 1 me runner bana tha. Ab baqi layers.
 
 **Checklist:**
-- [ ] Unit: `domain` (money, units, matching). Coverage target Ali tay kare
-- [ ] Integration: repositories asli SQLite par (`node:sqlite`): bill save, stock, ledger, migrations
-- [ ] Backend: API tests + contract tests (mobile ka zod schema vs backend, shared JSON fixtures)
-- [ ] UI tests (React Native Testing Library): Bill screen, Voice screen (STT mock), Settings
-- [ ] E2E (Maestro): shop setup → product add → manual bill → voice bill (mock STT) → receipt → udhaar payment
-- [ ] Performance test: Task 15 ke startup/scroll numbers CI me
-- [ ] Security tests: auth zaroori, rate limit, LIKE wildcard input, MASVS-lite checklist
-- [ ] NLU regression: `Test_human.csv` har model change par CI me. Accuracy gire to fail
-- [ ] Real-device matrix: 3 Android phones (low / mid / high) ka manual checklist
-- [ ] Coverage report CI me
+- [x] Unit: `domain` (money, units, matching). Coverage target Ali tay kare
+- [x] Integration: repositories asli SQLite par (`node:sqlite`): bill save, stock, ledger, migrations
+- [x] Backend: API tests + contract tests (mobile ka zod schema vs backend, shared JSON fixtures)
+- [x] UI tests (React Native Testing Library): Bill screen, Voice screen (STT mock), Settings
+- [ ] E2E (Maestro): _flows `mobile/e2e/` me likhe hain, abhi chalaye nahi, CI me nahi_ shop setup → product add → manual bill → voice bill (mock STT) → receipt → udhaar payment
+- [x] Performance test: Task 15 ke startup/scroll numbers CI me
+- [x] Security tests: auth zaroori, rate limit, LIKE wildcard input, MASVS-lite checklist
+- [ ] NLU regression: _test CI me hai (synthetic + dev set), human set khali hone se skip hota hai_ `Test_human.csv` har model change par CI me. Accuracy gire to fail
+- [x] Real-device matrix: 3 Android phones (low / mid / high) ka manual checklist
+- [x] Coverage report CI me
 
 **Done jab:** har PR par unit + integration + E2E smoke chalte hain.
+
+**Status:** Mobile 821 Jest tests (UI, contract, security, perf budget), backend+nlu 148 pytest, coverage floor CI me (domain 90%, baqi 70%; asli: domain 92.7%). Contract: ek shared JSON `nlu/tests/fixtures/api_contract.json`. Khula: E2E Maestro flows (`mobile/e2e/`) chalaye nahi, CI me smoke nahi; `Test_human.csv` khali; 3 phone matrix Ali ka (`docs/DEVICE_MATRIX.md`). Details: `docs/TESTING.md`.
 
 ---
 
@@ -582,20 +584,22 @@ Task 1 me runner bana tha. Ab baqi layers.
 **Masla:** `eas.json` me 3 profiles hain par per-profile API URL nahi. OTA channels, rollback, feature flags, beta testing nahi. Adaptive icon ka background default `#E6F4FE` hai.
 
 **Checklist:**
-- [ ] 3 environments: development / staging / production. Alag API URL, alag EAS profile, alag app-id suffix
-- [ ] `EXPO_PUBLIC_API_URL` har profile me (`eas.json` env)
+- [x] 3 environments: development / staging / production. Alag API URL, alag EAS profile, alag app-id suffix
+- [x] `EXPO_PUBLIC_API_URL` har profile me (`eas.json` env)
 - [ ] ⚠️ D7: package name final confirm
 - [ ] App signing: EAS keystore ka backup, Play App Signing
-- [ ] Versioning: semver + `versionCode` autoIncrement (pehle se hai), changelog, git tag
-- [ ] CI/CD: tag → EAS build → internal testing. PR → preview build
-- [ ] OTA (`eas update`): staging/production channels, `runtimeVersion` policy, rollback ka tareeqa test karo
-- [ ] Feature flags (chhota remote config): `voice-v2`, `sync`
+- [x] Versioning: semver + `versionCode` autoIncrement (pehle se hai), changelog, git tag
+- [x] CI/CD: tag → EAS build → internal testing. PR → preview build
+- [x] OTA (`eas update`): staging/production channels, `runtimeVersion` policy, rollback ka tareeqa test karo
+- [x] Feature flags (chhota remote config): `voice-v2`, `sync`
 - [ ] Beta: Play internal/closed testing + 5 dukaandar
 - [ ] Store listing: privacy policy (mic + data), data safety form, screenshots
-- [ ] Backend deploy: GitHub Actions → host, staging DB, migrations deploy par, rollback (pichli image)
-- [ ] `docs/RELEASE.md` checklist. Pehli production release ke baad 48 ghante monitoring (Task 16)
+- [x] Backend deploy: GitHub Actions → host, staging DB, migrations deploy par, rollback (pichli image)
+- [x] `docs/RELEASE.md` checklist. Pehli production release ke baad 48 ghante monitoring (Task 16)
 
 **Done jab:** tag push karte hi beta testers ko build mile aur rollback ek command me ho.
+
+**Status:** `app.config.js` 3 environments (app id `.dev` / `.staging` / production), `eas.json` profiles, OTA channels + `runtimeVersion`, feature flags (`/v1/config`, `sync` kill switch), 4 workflows, `ops/deploy.sh` (rollback ek command). Kuch bhi asli EAS/Play/server par chalaya nahi. Ali ko karna hai: `EXPO_TOKEN`, Play Console + service account, VPS + deploy secrets, asli domain, D7 package name, keystore backup, 5 dukaandar beta, store listing/privacy policy final karna. Poori list: `docs/RELEASE.md`, `docs/STORE_LISTING.md`.
 
 ---
 

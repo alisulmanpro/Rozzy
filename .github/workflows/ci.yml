@@ -46,11 +46,13 @@ jobs:
 
       # requirements.txt installs ./nlu in editable mode, so run it from the repo root.
       - name: Install dependencies
-        run: pip install -r backend/requirements.txt
+        run: pip install -r backend/requirements.txt pytest-cov
 
       # pytest.ini sets pythonpath=backend and testpaths=nlu backend
+      # Task 19: includes the NLU regression test (accuracy must not fall below models/*.metrics.json),
+      # the API contract test, and a coverage report of the backend and the NLU package.
       - name: Run tests
-        run: pytest
+        run: pytest --cov=backend/app --cov=nlu/src --cov-report=term --cov-report=xml
 
   mobile:
     name: Mobile (typecheck, lint, test)
@@ -85,8 +87,24 @@ jobs:
         run: pnpm run lint
 
       # Jest turns on --ci by itself when CI=true (GitHub Actions sets it).
-      - name: Test
-        run: pnpm test
+      # Task 19: unit, integration, UI, contract and perf-budget tests, with a coverage floor (jest.config.js).
+      - name: Test (with coverage)
+        run: pnpm run test:coverage
+
+  # Task 19: the release scripts and workflow files must stay valid
+  workflows:
+    name: Workflow and script syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Shell scripts parse
+        run: for f in ops/*.sh; do bash -n "$f"; done
+      - name: eas.json and workflows are valid
+        run: |
+          python3 -c "import json; json.load(open('mobile/eas.json'))"
+          pip install pyyaml
+          python3 -c "import glob,yaml; [yaml.safe_load(open(f)) for f in glob.glob('.github/workflows/*.yml')]"
 
   # Task 12: secrets and known-vulnerable dependencies.
   security:

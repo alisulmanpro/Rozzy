@@ -1,0 +1,22 @@
+appId: com.miansemab.rozzy.dev
+---
+- runFlow: _shop.yaml
+- runFlow: _product.yaml
+- tapOn: "Customers"
+- tapOn: "Naya customer add karein"
+- tapOn: "Customer ka naam \\*"
+- inputText: "Ahmed"
+- hideKeyboard
+- tapOn: "Customer save karein"
+- tapOn: "Home"
+- tapOn: "Naya bill banayein"
+- tapOn: "Cheeni bill me add karein"
+- tapOn: "Udhaar"
+- tapOn: "Ahmed"
+- tapOn: "Bill save karein.*"
+- assertVisible: "Receipt"
+- tapOn: "Customers"
+- tapOn: "Ahmed"
+- assertVisible: "Payment Wasool Karein"
+- tapOn: "Payment Wasool Karein"
+- tapOn: "Payment Jama Karein"

@@ -29,6 +29,7 @@ DEFAULT_MODEL = pathlib.Path(__file__).resolve().parents[2] / "nlu" / "models" /
 MODEL_PATH = pathlib.Path(os.getenv("ROZZY_MODEL", DEFAULT_MODEL))
 PRODUCTION = os.getenv("ROZZY_ENV", "") == "production"
 # a bill with more lines than this is a mistake or an attack; the rest is dropped and flagged
+DEFAULT_FLAGS = {"sync": True, "voice_v2": False}
 MAX_ITEMS = int(os.getenv("ROZZY_MAX_ITEMS", "30"))
 # Task 18: the same sentence again (a retry, a double tap) is answered from memory. Each worker has its own cache.
 PARSE_CACHE_SIZE = int(os.getenv("ROZZY_PARSE_CACHE", "512"))
@@ -108,6 +109,27 @@ def parse(req: ParseRequest):
     if not text:
         raise HTTPException(status_code=422, detail="text is empty")
     return _parse_cached(text)
+
+
+def _flags() -> dict[str, bool]:
+    """Task 20: remote feature flags (kill switches). ROZZY_FLAGS='{"sync": false}'. Only booleans, only known names."""
+    flags = dict(DEFAULT_FLAGS)
+    try:
+        wanted = json.loads(os.getenv("ROZZY_FLAGS", "") or "{}")
+    except ValueError:
+        wanted = {}
+    if isinstance(wanted, dict):
+        for name in DEFAULT_FLAGS:
+            if isinstance(wanted.get(name), bool):
+                flags[name] = wanted[name]
+    return flags
+
+
+@router.get("/config")
+def config(response: Response):
+    """What the app may do right now. Read at app start; the app keeps the last answer for offline use."""
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return {"flags": _flags()}
 
 
 class EventsRequest(BaseModel):

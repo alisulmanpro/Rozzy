@@ -15,6 +15,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 
 import { ServicesProvider, useServices } from '@/data/ServicesProvider';
+import { loadFlags, refreshFlags } from '@/data/featureFlags';
 import { reportCrash, startCrashReporting } from '@/data/telemetry/crashReporter';
 import { ErrorBoundary, OfflineBanner } from '@/shared/ui';
 import { fonts, makeStyles, ThemeProvider, useTheme } from '@/shared/theme';
@@ -55,6 +56,11 @@ function CrashGuard({ children }: { children: ReactNode }) {
 function useMonitoring() {
   const { telemetry } = useServices();
   const { cloud } = useServices();
+  // Task 20: feature flags. The saved answer first, then the server's.
+  useEffect(() => {
+    void loadFlags().then(refreshFlags);
+  }, []);
+
   // Task 17: sync in the background. Quietly, on wifi (a sync can be big; "Abhi sync karein" works on any network).
   useEffect(() => {
     const run = async () => {

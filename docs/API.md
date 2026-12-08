@@ -57,6 +57,7 @@ All under `/v1` (some also without the prefix). Details: `docs/MONITORING.md`, `
 |---|---|---|
 | `GET /v1/ready` | none | 200 when the model is loaded (503 otherwise). `/v1/health` only says the process is alive |
 | `GET /metrics` | `Authorization: Bearer $ROZZY_METRICS_TOKEN` (required in production) | Prometheus text: requests by status, latency histogram, app events |
+| `GET /v1/config` | none | `{"flags": {"sync": true, "voice_v2": false}}`: remote feature flags / kill switches (`ROZZY_FLAGS`). Cached 60 s. See `docs/RELEASE.md` |
 | `POST /v1/events` | none | `{"events": [{"name", "props"}]}`, max 50, known names only, small values; answers 202 `{accepted, ignored}` |
 | `POST /v1/sync/register` | none | `{shop_id, name}` → 201 `{shop_id, token}`; 409 when the shop exists |
 | `GET /v1/sync/shop` | shop token | `{shop_id, name}` (a second phone checks its code with it) |

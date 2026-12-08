@@ -92,6 +92,9 @@ Decisions with their reasons: `docs/decisions/`.
   `docs/SYNC.md`. The phone stays the source of truth; the cloud is a copy that other phones read.
 - Deploy: `backend/Dockerfile`, `docker-compose.yml`, `ops/` (Caddy, backup/restore), `docs/LOAD.md`,
   `docs/DISASTER_RECOVERY.md`, `docs/SCALING.md`.
+- Tests: `docs/TESTING.md` (pyramid, contract tests, coverage floor), `docs/DEVICE_MATRIX.md`, E2E flows in `mobile/e2e/`.
+- Release: `docs/RELEASE.md` (3 environments in `mobile/app.config.js` + `eas.json`, OTA, feature flags `data/featureFlags.ts`,
+  `ops/deploy.sh`, workflows in `.github/workflows/`), `docs/STORE_LISTING.md`, `CHANGELOG.md`.
 
 ## Planned (not built yet)
 
