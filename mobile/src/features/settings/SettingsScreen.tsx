@@ -113,7 +113,7 @@ export default function SettingsScreen() {
       const res = await testApiConnection(serverAddress);
       if (res.ok) {
         setServerStatusMessage(
-          `Rabta kamiyab! Model: ${res.model ?? 'rozzy_nlu_model.joblib'} (Status: ${res.status})`,
+          `Rabta kamiyab! Model: ${res.model ?? 'rozzy_nlu_v3.joblib'} (Status: ${res.status})`,
         );
       } else {
         setServerStatusMessage(`Rabta fail: ${res.error}`);

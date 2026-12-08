@@ -2,7 +2,7 @@ import pathlib
 import pytest
 from rozzy_nlu import load_model, predict
 
-MODEL = pathlib.Path(__file__).resolve().parents[1] / "models" / "rozzy_nlu_model.joblib"
+MODEL = pathlib.Path(__file__).resolve().parents[1] / "models" / "rozzy_nlu_v3.joblib"
 pytestmark = pytest.mark.skipif(not MODEL.exists(), reason="model file missing: run scripts/train.py")
 
 

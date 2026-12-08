@@ -1,9 +1,10 @@
-import csv, re, time, joblib, numpy as np
+import csv, hashlib, pathlib, re, time, joblib, numpy as np
 from sklearn.feature_extraction import DictVectorizer
 from sklearn.linear_model import SGDClassifier, LogisticRegression
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.pipeline import make_pipeline
 from .vocab import *
+from .vocab import _groups
 from .products import PRODUCTS, PA_EXTRA
 
 def _exact_spellings():
@@ -18,6 +19,8 @@ def _exact_spellings():
 # A name the shopkeeper says exactly as it is in catalogue/products.json is certain. Only words that are NOT in the
 # list go through the classifier below, which is where "tarbooz" -> "tamatar 0.83" needs the "ask" flag.
 EXACT_SPELLING = _exact_spellings()
+# every catalogue spelling (also the ones two products share): used to cut "ata chawal cheeni" into three items
+ALL_SPELLINGS = frozenset(sp.lower() for table in (PRODUCTS, PA_EXTRA) for sps in table.values() for sp in sps)
 
 NUMW = set(SMALL) | set(TENS) | set(FRAC) | {"sau", "hazaar"}
 CURW = {"rupee", "rupe", "rupay", "rs", "rupaye", "rupey", "rupai"}
@@ -44,14 +47,10 @@ def feats(toks, i):
     return f
 
 def seg_products(toks, tags):
-    segs, cur = [], []
-    for t, g in zip(toks, tags):
-        if g == "CONJ": segs.append(cur); cur = []
-        else: cur.append((t, g))
-    segs.append(cur)
+    """Product words of each item, cut the same way predict() cuts items (CONJ, then a repeated slot)."""
     out = []
-    for s in segs:
-        p = " ".join(t for t, g in s if g in ("PROD_B", "PROD_I"))
+    for grp in _groups(toks, tags, frozenset()):
+        p = " ".join(toks[i] for i in grp if tags[i] in ("PROD_B", "PROD_I"))
         if p: out.append(p)
     return out
 
@@ -83,7 +82,7 @@ def predict(m, text):
         if s in EXACT_SPELLING: return EXACT_SPELLING[s], 1.0
         pr = m["prod"].predict_proba([s])[0]; k = pr.argmax()
         return (str(m["prod"].classes_[k]), pr[k]) if pr[k] >= m["thr"] else ("unknown", pr[k])
-    items = [add_calculations(i) for i in assemble(toks, tags, pf)]
+    items = [add_calculations(i) for i in assemble(toks, tags, pf, ALL_SPELLINGS)]
     lp = m["lang"].predict_proba([text])[0]; k = lp.argmax()
     return {"text": text, "language_guess": str(m["lang"].classes_[k]), "language_confidence": round(float(lp[k]), 3),
             "items": items, "needs_review": (not items) or any(i["needs_review"] for i in items)}
@@ -95,11 +94,14 @@ def same(a, b, f):
         return abs(float(a) - float(b)) < 1e-9
     return a == b
 
-def evaluate(m, rows, show=0):
-    n_s = ok_s = n_i = ok_i = 0; fld = {f: [0, 0] for f in F}; bylang = {}; wrong = []
+def evaluate(m, rows, show=0, quiet=False):
+    """Prints and returns a report: full sentences right, items right, per field, per language.
+
+    report["wrong"] holds up to `show` sentences the model got wrong."""
+    n_s = ok_s = n_i = ok_i = n_cnt = 0; fld = {f: [0, 0] for f in F}; bylang = {}; wrong = []
     for r in rows:
         out = predict(m, r["text"])["items"]; g = r["gold"]
-        sent_ok = len(out) == len(g)
+        sent_ok = len(out) == len(g); n_cnt += sent_ok
         for k, gi in enumerate(g):
             n_i += 1; pi = out[k] if k < len(out) else None
             good = pi is not None
@@ -110,15 +112,61 @@ def evaluate(m, rows, show=0):
             ok_i += good; sent_ok = sent_ok and good
         n_s += 1; ok_s += sent_ok
         b = bylang.setdefault(r["language"], [0, 0]); b[0] += sent_ok; b[1] += 1
-        if not sent_ok and len(wrong) < show: wrong.append((r["text"], r["items"], out))
-    print(f"sentences exact: {ok_s/n_s:.4f} ({ok_s}/{n_s})  items exact: {ok_i/n_i:.4f} ({ok_i}/{n_i})")
-    print("per field:", {f: round(a/b, 4) for f, (a, b) in fld.items()})
-    print("per language:", {k: round(a/b, 4) for k, (a, b) in bylang.items()})
-    return wrong
+        if not sent_ok and len(wrong) < show: wrong.append({"text": r["text"], "gold": r["items"], "got": out})
+    rep = {"sentences": n_s, "items": n_i,
+           "sentence_exact": round(ok_s / n_s, 4) if n_s else None,
+           "item_exact": round(ok_i / n_i, 4) if n_i else None,
+           "item_count_right": round(n_cnt / n_s, 4) if n_s else None,
+           "per_field": {f: round(a / b, 4) if b else None for f, (a, b) in fld.items()},
+           "per_language": {k: round(a / b, 4) for k, (a, b) in bylang.items()},
+           "wrong": wrong}
+    if not quiet:
+        print(f"sentences exact: {rep['sentence_exact']} ({ok_s}/{n_s})  items exact: {rep['item_exact']} ({ok_i}/{n_i})")
+        print("per field:", rep["per_field"])
+        print("per language:", rep["per_language"])
+    return rep
+
+MODEL_VERSION = "v3"
+MODEL_NAME = f"rozzy_nlu_{MODEL_VERSION}.joblib"
+
+
+class ModelChecksumError(RuntimeError):
+    pass
+
+
+def sha256_of(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def checksum_path(path):
+    path = pathlib.Path(path)
+    return path.with_name(path.name + ".sha256")
+
 
 def save_model(m, path):
+    """Saves the model and writes <name>.sha256 next to it ("<hash>  <name>", the sha256sum format)."""
+    path = pathlib.Path(path)
     joblib.dump(m, path)
+    checksum_path(path).write_text(f"{sha256_of(path)}  {path.name}\n", encoding="utf-8")
+    return sha256_of(path)
 
-def load_model(path):
-    """Loads a model saved by save_model(). Needs the same scikit-learn version it was trained with."""
+
+def load_model(path, verify=True):
+    """Loads a model saved by save_model(). Needs the same scikit-learn version it was trained with.
+
+    With verify=True the file must match its .sha256 file, so a half-copied or swapped model never loads
+    (joblib runs code from the file, so never load one you did not make)."""
+    path = pathlib.Path(path)
+    if verify:
+        cp = checksum_path(path)
+        if not cp.exists():
+            raise ModelChecksumError(f"{cp.name} is missing. Save models with save_model().")
+        want = cp.read_text(encoding="utf-8").split()[0]
+        got = sha256_of(path)
+        if got != want:
+            raise ModelChecksumError(f"{path.name}: sha256 is {got}, {cp.name} says {want}")
     return joblib.load(path)

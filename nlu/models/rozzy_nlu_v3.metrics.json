@@ -1,0 +1,53 @@
+{
+  "model": "rozzy_nlu_v3.joblib",
+  "sha256": "4ccd29d1f42101d59f0756855a72bbf526b39b15cb352deb59383223f854d194",
+  "train_file": "Train.csv",
+  "train_rows": 100000,
+  "tag_rows": 12000,
+  "sets": {
+    "synthetic_test": {
+      "file": "Test.csv",
+      "sentences": 5000,
+      "items": 33723,
+      "sentence_exact": 0.9802,
+      "item_exact": 0.9953,
+      "item_count_right": 0.9982,
+      "per_field": {
+        "product": 0.9987,
+        "qty": 0.9959,
+        "unit": 0.9961,
+        "price": 0.9968,
+        "price_type": 0.9973,
+        "price_per": 0.9969
+      },
+      "per_language": {
+        "Roman_Urdu": 0.978,
+        "Roman_Punjabi": 0.9824
+      }
+    },
+    "dev_claude": {
+      "file": "Test_dev_claude.csv",
+      "sentences": 60,
+      "items": 85,
+      "sentence_exact": 1.0,
+      "item_exact": 1.0,
+      "item_count_right": 1.0,
+      "per_field": {
+        "product": 1.0,
+        "qty": 1.0,
+        "unit": 1.0,
+        "price": 1.0,
+        "price_type": 1.0,
+        "price_per": 1.0
+      },
+      "per_language": {
+        "Roman_Urdu": 1.0,
+        "Roman_Punjabi": 1.0
+      }
+    },
+    "human": {
+      "file": "Test_human.csv",
+      "sentences": 0
+    }
+  }
+}

@@ -261,14 +261,14 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 - Sirf 39 products (closed list).
 
 **Checklist:**
-- [ ] ⚠️ D1: "qty + price + ki" ka rule tay karo. Generator me ye pattern add karo, tests likho
-- [ ] Item boundary: qty–unit–product pattern se items todo, bina "aur"/comma
-- [ ] ASR noise augmentation (spelling variants, gire hue lafz, Urdu-script se transliterated text)
-- [ ] `Test_human.csv`: 150+ hath se likhe jumle (Ali + 2 dukaandar). Kabhi train me nahi
+- [x] ⚠️ D1: "qty + price + ki" ka rule tay karo. Generator me ye pattern add karo, tests likho _(qty ho to rate, na ho to total. Rule code me bhi hai)_
+- [x] Item boundary: qty–unit–product pattern se items todo, bina "aur"/comma
+- [x] ASR noise augmentation (spelling variants, gire hue lafz, Urdu-script se transliterated text) _(Urdu script ka Roman `urduScript.ts` catalogue spellings hi deta hai)_
+- [ ] `Test_human.csv`: 150+ hath se likhe jumle (Ali + 2 dukaandar). Kabhi train me nahi _(file aur evaluate script tayyar. Claude ke 60 jumle `Test_dev_claude.csv` me, wo asli numbers nahi)_
 - [ ] Punjabi spellings kisi native Pakistani Punjabi bolne wale se review
-- [ ] seer / mann / chhatank: app me support (region-wise factor) ya saaf "poochho"
-- [ ] Model versioning: `rozzy_nlu_v3.joblib` + metrics file + SHA256
-- [ ] Human test par per-field accuracy report. Target Ali tay kare (pehle baseline number nikalo)
+- [x] seer / mann / chhatank: app me support (region-wise factor) ya saaf "poochho" _(poochho: "kilo ya gram mein batayein")_
+- [x] Model versioning: `rozzy_nlu_v3.joblib` + metrics file + SHA256
+- [ ] Human test par per-field accuracy report. Target Ali tay kare (pehle baseline number nikalo) _(report `evaluate.py --write` banata hai, human jumlon ka intezaar)_
 
 **Done jab:** human test set ke numbers publish hon aur D1 ka rule model me ho.
 

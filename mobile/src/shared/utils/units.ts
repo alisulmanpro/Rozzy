@@ -19,6 +19,22 @@ export interface UnitReconciliationResult {
   reason?: string;
 }
 
+const REGIONAL_UNIT_NAME: Readonly<Record<UnsupportedNluUnit, string>> = {
+  chhatank: 'chhatank',
+  seer: 'seer',
+  mann: 'mann',
+  ton: 'ton',
+};
+
+/**
+ * Task 5: seer, mann and chhatank are not the same weight in every area, and 1 chhatank (62.5 gram)
+ * cannot be stored exactly. So the app never converts them silently: it asks for kilo or gram.
+ */
+export function regionalUnitMessage(productName: string, unit: string): string {
+  const name = REGIONAL_UNIT_NAME[unit.toLowerCase() as UnsupportedNluUnit] ?? unit;
+  return `${productName} ${name} mein bola gaya. ${name} har ilaqay mein alag hota hai, is liye kilo ya gram mein batayein.`;
+}
+
 /**
  * Checks whether an incoming unit name represents a regional unit not natively
  * supported in the SQLite shopkeeper inventory.

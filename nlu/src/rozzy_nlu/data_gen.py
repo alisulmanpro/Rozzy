@@ -85,13 +85,19 @@ def prod_tokens(p, lang, rng):
     w = rng.choice(forms)
     return [typo(t, rng) for t in w.split()]
 
-def make_item(rng, lang, p):
-    """returns (list of (token, tag)), label tuple"""
+def make_item(rng, lang, p, price_first=True):
+    """returns (list of (token, tag)), label tuple.
+
+    price_first=False leaves out the forms that start with the price ("50 rupee ki ilachi"). Rows with no "aur"
+    between items use it: "do kilo ata 50 rupee ki ilachi" cannot be read either way, so it is not training data."""
     u = wchoice(rng, unit_choices(p))
     ut = lambda unit: [rng.choice(UNIT_W[unit])]
     cur = lambda: ([(rng.choice(CUR[lang]), "CUR")] if rng.random() < 0.85 else [])
     P = [(t, "PROD_B" if i == 0 else "PROD_I") for i, t in enumerate(prod_tokens(p, lang, rng))]
-    mode = wchoice(rng, [("A", 26), ("B", 10), ("C", 12), ("D", 14), ("F", 14), ("G", 9), ("R", 5), ("E", 6), ("H", 4)])
+    modes = [("A", 26), ("B", 10), ("C", 12), ("D", 14), ("F", 14), ("G", 9), ("R", 5), ("E", 6), ("H", 4), ("K", 9)]
+    if not price_first:
+        modes = [(m, w) for m, w in modes if m != "G"]
+    mode = wchoice(rng, modes)
     price = rng.choice(list(range(10, 100, 5)) + list(range(100, 520, 10)) + [600, 700, 800, 1000, 1200, 1500])
     implicit = p in DEFAULT_UNIT and rng.random() < 0.35
     if implicit: u = DEFAULT_UNIT[p]
@@ -117,6 +123,15 @@ def make_item(rng, lang, p):
         pr = rng.choice([10, 20, 30, 50, 60, 100, 150, 200, 250, 300, 500])
         pt = [(t, "PRICE") for t in price_tokens(pr, lang, rng)]
         return pt + cur() + [(rng.choice(TOTAL[lang]), "TOTAL_MARK")] + P, lab(pr=pr, pt="total")
+    if mode == "K":   # D1: qty + price + "ki" = the rate, not the total. "3 kilo atta 100 rupee ki" = Rs 300
+        ki = [(rng.choice(TOTAL[lang]), "TOTAL_MARK")]
+        form = rng.random()
+        lab_k = lab(q=q, u=u, pr=price, pt="per_unit", pp=u)
+        if form < 0.55:
+            return Q() + U() + P + PR() + cur() + ki, lab_k
+        if form < 0.8 or not price_first:
+            return P + Q() + U() + PR() + cur() + ki, lab_k
+        return PR() + cur() + ki + Q() + U() + P, lab_k
     if mode == "R":   # prod price cur rateunit (no qty)
         ru = u if u in ("kg", "L", "dozen", "pao") else "kg"
         if p in DOZEN_PRODUCTS: ru = "dozen"
@@ -137,24 +152,67 @@ def cell(l):
     f = lambda x: "-" if x is None else fmt(x) if isinstance(x, (int, float)) else x
     return " | ".join([p, f(q), f(u), f(pr), f(pt), f(pp)])
 
+# Speech-to-text writes what it hears: long vowels and aspirated letters come out in many ways
+ASR_SWAPS = [("aa", "a"), ("ee", "i"), ("oo", "u"), ("kh", "k"), ("ph", "f"), ("sh", "s"), ("dh", "d"), ("bh", "b"),
+             ("i", "ee"), ("u", "oo"), ("a", "aa")]
+
+
+def asr_spelling(w, rng):
+    """One sound-alike spelling of a word, the way a phone may write it ("cheeni" -> "chini")."""
+    if len(w) < 3:
+        return w
+    options = [(a, b) for a, b in ASR_SWAPS if a in w[1:]]
+    if not options:
+        return w
+    a, b = rng.choice(options)
+    i = w.index(a, 1)
+    return w[:i] + b + w[i + len(a):]
+
+
+def asr_noise(seg, rng):
+    """What a phone's speech-to-text does to a sentence: no fillers, dropped "rupay", dropped "k" in
+    "k hisab se", sound-alike spellings of product names."""
+    out, first_mark = [], True
+    for t, g in seg:
+        if g == "FILL":
+            continue
+        if g == "CUR" and rng.random() < 0.5:
+            continue
+        if g == "PER_MARK":
+            if first_mark and t in ("k", "ke", "de") and rng.random() < 0.3:
+                first_mark = False
+                continue
+            first_mark = False
+        if g in ("PROD_B", "PROD_I") and rng.random() < 0.3:
+            t = asr_spelling(t, rng)
+        out.append((t, g))
+    return out
+
+
 def make_row(rng, rid, pa_share):
     lang = "pa" if rng.random() < pa_share else "ur"
     n = pick_n(rng)
     prods = list(PRODUCTS)
     chosen = [rng.choice(prods) for _ in range(n)] if rng.random() < 0.08 else rng.sample(prods, min(n, len(prods)))
     while len(chosen) < n: chosen.append(rng.choice(prods))
-    toks, tags, labels = [], [], []
+    # B7: speech-to-text writes no commas and shopkeepers often skip "aur": "ata chawal cheeni"
+    no_sep = n > 1 and rng.random() < 0.15
+    noisy = rng.random() < 0.2
+    seq, labels = [], []
     if rng.random() < 0.18:
-        for w in rng.choice(FILL_PRE[lang]): toks.append(w); tags.append("FILL")
+        seq += [(w, "FILL") for w in rng.choice(FILL_PRE[lang])]
     for i, p in enumerate(chosen):
-        seg, lab = make_item(rng, lang, p)
-        if i:
-            if rng.random() < 0.25: toks.append(","); tags.append("CONJ")
-            else: toks.append(rng.choice(AND[lang])); tags.append("CONJ")
-        for t, g in seg: toks.append(t); tags.append(g)
+        seg, lab = make_item(rng, lang, p, price_first=not no_sep)
+        if i and not no_sep:
+            seq.append((",", "CONJ") if rng.random() < 0.25 else (rng.choice(AND[lang]), "CONJ"))
+        seq += seg
         labels.append(lab)
     if rng.random() < 0.2:
-        for w in rng.choice(FILL_POST[lang]): toks.append(w); tags.append("FILL")
+        seq += [(w, "FILL") for w in rng.choice(FILL_POST[lang])]
+    if noisy:
+        seq = asr_noise(seq, rng)
+    toks = [t for t, _ in seq]
+    tags = [g for _, g in seq]
     text = " ".join(toks).replace(" ,", ",")
     return [rid, "Roman_Punjabi" if lang == "pa" else "Roman_Urdu", text, " ; ".join(cell(l) for l in labels), n, " ".join(tags)]
 

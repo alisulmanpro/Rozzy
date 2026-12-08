@@ -3,7 +3,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 # ---- number words (Roman Urdu + Roman Punjabi). Digits like "40" or "2.5" are handled separately. ----
 SMALL = {"aik": 1, "ek": 1, "ik": 1, "do": 2, "teen": 3, "tin": 3, "tinn": 3, "char": 4, "chaar": 4,
-         "panch": 5, "panj": 5, "chhe": 6, "chheh": 6, "saat": 7, "satt": 7, "aath": 8, "atth": 8,
+         "panch": 5, "paanch": 5, "panj": 5, "chhe": 6, "chheh": 6, "chay": 6, "saat": 7, "satt": 7, "aath": 8, "atth": 8,
          "nau": 9, "das": 10}
 TENS = {"bees": 20, "vee": 20, "veeh": 20, "tees": 30, "tih": 30, "tee": 30, "chalees": 40, "chaali": 40, "chalis": 40,
         "pachas": 50, "pachaas": 50, "panjah": 50, "saath": 60, "sattar": 70, "assi": 80,
@@ -62,8 +62,69 @@ TAG_CODES = {"Q": "QTY", "U": "UNIT", "B": "PROD_B", "I": "PROD_I", "P": "PRICE"
 def tokenize(text):
     return re.sub(r"([,،])", r" \1 ", text.lower()).split()
 
-def assemble(tokens, tags, product_fn):
-    """tokens + tags (full names) -> list of items. product_fn(surface_text) -> (product, confidence)."""
+PROD_TAGS = ("PROD_B", "PROD_I")
+
+
+def split_items(seg, tags):
+    """One CONJ segment (token indexes) -> one group per item.
+
+    Speech-to-text gives no commas, and shopkeepers often skip "aur": "2 kilo ata 3 kilo cheeni" or
+    "ata 40 rupay cheeni 50 rupay". A new item starts when a slot the current item already has comes again:
+    a second product, a second quantity, a second price (bug B7).
+    """
+    groups, cur, prev = [], [], None
+    has = {"prod": False, "qty": False, "price": False}
+
+    def start_new():
+        nonlocal cur
+        groups.append(cur)
+        cur = []
+        for k in has:
+            has[k] = False
+
+    for i in seg:
+        g = tags[i]
+        if g == "PROD_B" and has["prod"]:
+            start_new()
+        elif g == "PROD_I" and has["prod"] and prev not in PROD_TAGS:
+            start_new()                                   # a stray PROD_I after other words is a new product
+        elif g == "QTY" and prev != "QTY" and (has["qty"] or (has["prod"] and has["price"])):
+            start_new()                                   # "ata 40 rupay 2 kilo cheeni"
+        elif g == "PRICE" and prev != "PRICE" and has["price"]:
+            start_new()
+        cur.append(i)
+        if g in PROD_TAGS:
+            has["prod"] = True
+        elif g == "QTY":
+            has["qty"] = True
+        elif g == "PRICE":
+            has["price"] = True
+        prev = g
+    groups.append(cur)
+    return [grp for grp in groups if grp]
+
+
+def split_names(words, known):
+    """["ata", "chawal", "cheeni"] -> [["ata"], ["chawal"], ["cheeni"]] when every piece is a known spelling.
+
+    Returns None when the words are one known name ("hari mirch") or cannot be cut into known names only.
+    Fewest pieces wins, so "basmati chawal" stays one product.
+    """
+    if " ".join(words) in known:
+        return None
+    n = len(words)
+    best = [None] * (n + 1)
+    best[0] = []
+    for end in range(1, n + 1):
+        for start in range(end):
+            if best[start] is not None and " ".join(words[start:end]) in known:
+                cand = best[start] + [words[start:end]]
+                if best[end] is None or len(cand) < len(best[end]):
+                    best[end] = cand
+    return best[n] if best[n] is not None and len(best[n]) > 1 else None
+
+
+def _groups(tokens, tags, known):
     segments, cur = [], []
     for i, g in enumerate(tags):
         if g == "CONJ":
@@ -72,10 +133,36 @@ def assemble(tokens, tags, product_fn):
         else:
             cur.append(i)
     segments.append(cur)
-    items = []
+    out = []
     for seg in segments:
-        pick = lambda tag: [tokens[i] for i in seg if tags[i] == tag]
-        prod = [tokens[i] for i in seg if tags[i] in ("PROD_B", "PROD_I")]
+        for grp in split_items(seg, tags):
+            prod = [i for i in grp if tags[i] in PROD_TAGS]
+            pieces = split_names([tokens[i] for i in prod], known) if len(prod) > 1 and known else None
+            if not pieces:
+                out.append(grp)
+                continue
+            # "ata chawal cheeni": one product span that is really several names. Words before the names go to the
+            # first item, words after them to the last one.
+            first, last = prod[0], prod[-1]
+            k = 0
+            for n, piece in enumerate(pieces):
+                idx = prod[k:k + len(piece)]
+                k += len(piece)
+                extra_before = [i for i in grp if i < first] if n == 0 else []
+                extra_after = [i for i in grp if i > last] if n == len(pieces) - 1 else []
+                out.append(extra_before + idx + extra_after)
+    return out
+
+
+def assemble(tokens, tags, product_fn, known=frozenset()):
+    """tokens + tags (full names) -> list of items. product_fn(surface_text) -> (product, confidence).
+
+    known: catalogue spellings, used to cut "ata chawal cheeni" into three items.
+    """
+    items = []
+    for grp in _groups(tokens, tags, known):
+        pick = lambda tag: [tokens[i] for i in grp if tags[i] == tag]
+        prod = [tokens[i] for i in grp if tags[i] in PROD_TAGS]
         if not prod:
             continue
         review = False
@@ -96,7 +183,9 @@ def assemble(tokens, tags, product_fn):
         price_type = None
         price_per = None
         if price is not None:
-            price_type = "total" if pick("TOTAL_MARK") else "per_unit"
+            # D1 (Ali): "ki/ka/ke" means a total only when no quantity was said ("50 rupee ki ilachi").
+            # With a quantity it is the rate: "3 kilo atta 100 rupee ki" = 100 per kilo = Rs 300.
+            price_type = "total" if pick("TOTAL_MARK") and qty is None else "per_unit"
             if price_type == "per_unit":
                 if pick("PER_UNIT"):
                     price_per = UNIT_LEX.get(pick("PER_UNIT")[0])
