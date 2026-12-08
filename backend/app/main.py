@@ -9,13 +9,16 @@ cap on the number of items. Task 13: the same routes also live under /v1.
 import logging
 import os
 import pathlib
+from typing import Any
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from rozzy_nlu import MODEL_NAME, MODEL_VERSION, load_model, predict, sha256_of
 
+from .observability import (EVENT_NAMES, MAX_EVENTS_PER_REQUEST, METRICS, METRICS_TOKEN, ObservabilityMiddleware,
+                            clean_event, init_sentry, setup_logging)
 from .security import CORS_ORIGINS, SecurityMiddleware
 
 DEFAULT_MODEL = pathlib.Path(__file__).resolve().parents[2] / "nlu" / "models" / MODEL_NAME
@@ -25,6 +28,8 @@ PRODUCTION = os.getenv("ROZZY_ENV", "") == "production"
 MAX_ITEMS = int(os.getenv("ROZZY_MAX_ITEMS", "30"))
 _state: dict = {}
 log = logging.getLogger("rozzy")
+setup_logging()
+init_sentry()
 
 
 @asynccontextmanager
@@ -51,6 +56,7 @@ if CORS_ORIGINS:
     app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST"],
                        allow_headers=["content-type", "x-request-id"])
 app.add_middleware(SecurityMiddleware)
+app.add_middleware(ObservabilityMiddleware)   # outermost: sees every response, also 413 and 429
 
 router = APIRouter()
 
@@ -77,6 +83,43 @@ def parse(req: ParseRequest):
         result["needs_review"] = True
         result["truncated"] = True
     return result
+
+
+class EventsRequest(BaseModel):
+    events: list[Any] = Field(max_length=MAX_EVENTS_PER_REQUEST)
+
+
+@router.post("/events", status_code=202)
+def events(req: EventsRequest):
+    """Privacy-safe app events (docs/MONITORING.md): known names, small props, no text. Counted for /metrics."""
+    accepted = 0
+    for raw in req.events:
+        clean = clean_event(raw)
+        if clean is None:
+            continue
+        name, props = clean
+        METRICS.event(name, str(props.get("outcome", "")))
+        log.info("app_event", extra={"fields": {"event": name, "props": props}})
+        accepted += 1
+    return {"accepted": accepted, "ignored": len(req.events) - accepted}
+
+
+@router.get("/ready")
+def ready():
+    """Is the model loaded? (/health only says the process is alive.)"""
+    if "model" not in _state:
+        raise HTTPException(status_code=503, detail="model not loaded")
+    return {"status": "ready"}
+
+
+@router.get("/metrics")
+def metrics(authorization: str = Header(default="")):
+    # In production the numbers need ROZZY_METRICS_TOKEN; with no token set the endpoint does not exist.
+    if PRODUCTION and (not METRICS_TOKEN or authorization != f"Bearer {METRICS_TOKEN}"):
+        raise HTTPException(status_code=404)
+    if METRICS_TOKEN and authorization != f"Bearer {METRICS_TOKEN}":
+        raise HTTPException(status_code=401)
+    return Response(METRICS.render(), media_type="text/plain; version=0.0.4")
 
 
 # the old paths stay, the app moves to /v1

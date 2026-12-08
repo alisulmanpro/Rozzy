@@ -129,3 +129,9 @@ export async function parseSentence(text: string, options: { signal?: AbortSigna
   if (!parsed.success) throw new ApiError('badResponse', { requestId, detail: parsed.error.issues[0]?.path.join('.') });
   return parsed.data;
 }
+
+/** Task 16: app events. One try, short timeout; the telemetry buffer retries later. */
+export async function sendEvents(events: unknown[], deps: Deps = {}): Promise<void> {
+  const baseUrl = await getApiUrl();
+  await request({ url: `${baseUrl}/v1/events`, method: 'POST', body: { events }, timeoutMs: 5000, requestId: randomUUID(), ...deps });
+}

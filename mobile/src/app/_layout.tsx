@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ActivityIndicator, AppState, Text, View } from 'react-native';
 
 import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
 import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
@@ -14,6 +14,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 
 import { ServicesProvider, useServices } from '@/data/ServicesProvider';
+import { reportCrash, startCrashReporting } from '@/data/telemetry/crashReporter';
 import { ErrorBoundary, OfflineBanner } from '@/shared/ui';
 import { fonts, makeStyles, ThemeProvider, useTheme } from '@/shared/theme';
 
@@ -25,15 +26,50 @@ export default function RootLayout() {
   return (
     <ThemeProvider>
       <ServicesProvider>
-        <ErrorBoundary>
+        <CrashGuard>
           <AppShell />
-        </ErrorBoundary>
+        </CrashGuard>
       </ServicesProvider>
     </ThemeProvider>
   );
 }
 
+/** ErrorBoundary that also reports the crash (Task 16): counted as an event, and sent to Sentry when it is on. */
+function CrashGuard({ children }: { children: ReactNode }) {
+  const { telemetry } = useServices();
+  return (
+    <ErrorBoundary
+      onError={(error) => {
+        telemetry.track('app_crash');
+        void telemetry.flush();
+        reportCrash(error);
+      }}
+    >
+      {children}
+    </ErrorBoundary>
+  );
+}
+
+/** Starts crash reporting when the shopkeeper has not opted out, and sends the event buffer every 30 s. */
+function useMonitoring() {
+  const { telemetry } = useServices();
+  useEffect(() => {
+    let active = true;
+    void telemetry.isEnabled().then((on) => {
+      if (active && on) startCrashReporting();
+    });
+    const timer = setInterval(() => void telemetry.flush(), 30_000);
+    const sub = AppState.addEventListener('change', (s) => s !== 'active' && void telemetry.flush());
+    return () => {
+      active = false;
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [telemetry]);
+}
+
 function AppShell() {
+  useMonitoring();
   const styles = useStyles();
   const { colors, scheme } = useTheme();
   const { database } = useServices();

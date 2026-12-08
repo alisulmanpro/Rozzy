@@ -21,6 +21,8 @@ import type {
 
 import * as api from './api/client';
 import { getDatabase } from './db/database';
+import { createTelemetry, type Telemetry } from './telemetry/telemetry';
+import * as deviceSettings from './repositories/deviceSettings';
 import { fallbackParser, type SentenceParser } from './parsers/sentenceParser';
 import * as billRepo from './repositories/billRepository';
 import * as cartDraftRepo from './repositories/cartDraftRepository';
@@ -73,6 +75,11 @@ export interface DashboardService {
   summary(): Promise<DashboardSummary>;
 }
 
+export interface TelemetryService extends Telemetry {
+  isEnabled(): Promise<boolean>;
+  setEnabled(enabled: boolean): Promise<void>;
+}
+
 export interface ServerSettings {
   defaultUrl: string;
   /** false in production builds: the address is fixed and the setting is hidden (Task 12). */
@@ -97,6 +104,7 @@ export type AppServices = {
   dashboard: DashboardService;
   parser: SentenceParser;
   server: ServerSettings;
+  telemetry: TelemetryService;
 };
 
 /** What a write changed, so screens showing it can read again (see state/dataVersion.ts). */
@@ -122,6 +130,11 @@ export function createAppServices(
 ): AppServices {
   // a bill moves stock, and udhaar moves the customer's balance
   const billWrite = ['bills', 'products', 'customers'] as ChangedData[];
+
+  const telemetry = createTelemetry({
+    enabled: deviceSettings.getTelemetryEnabled,
+    send: (events) => api.sendEvents(events),
+  });
 
   return {
     database: { open: async () => void (await getDatabase()) },
@@ -166,6 +179,12 @@ export function createAppServices(
       getUrl: api.getApiUrl,
       setUrl: api.setApiUrl,
       test: api.testApiConnection,
+    },
+    telemetry: {
+      track: telemetry.track,
+      flush: telemetry.flush,
+      isEnabled: deviceSettings.getTelemetryEnabled,
+      setEnabled: deviceSettings.setTelemetryEnabled,
     },
     ...overrides,
   };

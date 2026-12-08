@@ -4,11 +4,13 @@ import { StatusBar } from 'expo-status-bar';
 import { Image, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useServices } from '@/data/ServicesProvider';
 import { fontSizes, fontWeights, fonts, makeStyles, spacing, voicePalette } from '@/shared/theme';
 import { useSessionActions } from '@/state/useSessionActions';
 
 export default function SplashScreen() {
   const session = useSessionActions();
+  const { telemetry } = useServices();
   const styles = useStyles();
   useEffect(() => {
     StatusBar.setStyle('light');
@@ -27,6 +29,7 @@ export default function SplashScreen() {
       try {
         const activeShop = await session.check();
         if (!isMounted) return;
+        telemetry.track('app_start', { ms: Math.round(performance.now()) });   // JS start until the first screen
         router.replace(activeShop ? '/home' : '/login');
       } catch (error) {
         console.error('Unable to load saved shop:', error);
@@ -37,7 +40,7 @@ export default function SplashScreen() {
     return () => {
       isMounted = false;
     };
-  }, [session]);
+  }, [session, telemetry]);
 
   return (
     <SafeAreaView style={styles.safeArea}>

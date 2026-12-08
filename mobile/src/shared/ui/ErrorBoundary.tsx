@@ -9,7 +9,7 @@ import { makeStyles, spacing } from '@/shared/theme';
 
 import { ErrorState } from './StateViews';
 
-type Props = { children: ReactNode };
+type Props = { children: ReactNode; /** Task 16: told about every crash (reporting). */ onError?: (error: Error) => void };
 type State = { error: Error | null };
 
 export default class ErrorBoundary extends Component<Props, State> {
@@ -21,6 +21,11 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Screen crashed:', error, info.componentStack);
+    try {
+      this.props.onError?.(error);
+    } catch {
+      // reporting must never cause a second crash
+    }
   }
 
   render() {

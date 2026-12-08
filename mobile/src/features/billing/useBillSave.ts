@@ -9,11 +9,12 @@ import { router } from 'expo-router';
 
 import { useServices } from '@/data/ServicesProvider';
 import { cartCreateBillItem } from '@/domain/cart';
+import { voiceEditStats } from '@/domain/telemetry';
 import { checkBill, lowStockMessage, type BillTotals } from '@/domain/billTotals';
 import { useCartStore } from '@/state/cartStore';
 
 export function useBillSave(totals: BillTotals) {
-  const { bills } = useServices();
+  const { bills, telemetry } = useServices();
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
 
@@ -32,6 +33,11 @@ export function useBillSave(totals: BillTotals) {
         paymentMethod: totals.paidPaisa > 0 ? cart.paymentMethod : null,
         clientBillId: cart.clientBillId,
       });
+
+      // accuracy metric: of the lines voice made, how many were changed or removed (no names, no text)
+      const stats = voiceEditStats(cart.items, cart.voiceRemoved);
+      telemetry.track('bill_saved', stats);
+      if (stats.voice_items > 0) telemetry.track('item_edited_after_voice', stats);
 
       // createBill deleted the draft in the same transaction; start the next bill empty
       cart.reset();

@@ -44,6 +44,8 @@ export type CartState = {
   lastKey: number;
   /** Bumps on every change the draft should save. */
   revision: number;
+  /** Task 16: voice lines the shopkeeper deleted (for the accuracy metric; not saved in the draft). */
+  voiceRemoved: number;
 };
 
 export type CartActions = {
@@ -84,6 +86,7 @@ export function emptyCart(): CartState {
     paymentMethod: 'cash',
     lastKey: 0,
     revision: 0,
+    voiceRemoved: 0,
   };
 }
 
@@ -122,14 +125,20 @@ export const useCartStore = create<CartStore>()((set) => {
       if (value !== '' && !NUMBER_TEXT.test(value)) return;
       set((s) => ({
         items: s.items.map((item) =>
-          item.key === key ? { ...releaseFixedTotal(item), [field]: value } : item,
+          item.key === key
+            ? { ...releaseFixedTotal(item), [field]: value, ...(item.voice ? { voice: 'edited' as const } : {}) }
+            : item,
         ),
         revision: s.revision + 1,
       }));
     },
 
     removeItem: (key) =>
-      set((s) => ({ items: s.items.filter((i) => i.key !== key), revision: s.revision + 1 })),
+      set((s) => ({
+        items: s.items.filter((i) => i.key !== key),
+        voiceRemoved: s.voiceRemoved + (s.items.some((i) => i.key === key && i.voice) ? 1 : 0),
+        revision: s.revision + 1,
+      })),
 
     setCustomer: (customer) => set((s) => ({ customer, revision: s.revision + 1 })),
     setDiscount: (discount) => set((s) => ({ discount, revision: s.revision + 1 })),

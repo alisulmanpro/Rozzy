@@ -38,7 +38,7 @@ const HELP_TEXT =
 
 export default function NativeVoiceScreen() {
   const styles = useStyles();
-  const { shops } = useServices();
+  const { shops, telemetry } = useServices();
   const [state, dispatch] = useReducer(voiceReducer, initialVoiceState);
   const [language, setLanguage] = useState('Roman Urdu');
   const mounted = useRef(true);
@@ -80,6 +80,7 @@ export default function NativeVoiceScreen() {
     if (micButton(state).disabled) return;
 
     dispatch({ type: 'PRESS_START' });
+    telemetry.track('voice_started');
     try {
       const shop = await shops.getActive().catch(() => null);
       if (shop?.language) setLanguage(shop.language);

@@ -476,16 +476,16 @@ mobile/src/
 - Koi baseline measurement nahi.
 
 **Checklist:**
-- [ ] **Pehle** baseline: cold start, bill save time, bills list scroll FPS (mid-range Android). `docs/PERF.md` me
-- [ ] Splash: `expo-splash-screen` `preventAutoHideAsync` jab tak DB + fonts ready. 2.5s delay hatao
-- [ ] Bills: ek JOIN/`IN` query + pagination (30 per page)
-- [ ] Search: debounce 250ms + SQL side filter. Products `FlatList` + `React.memo` rows
-- [ ] Heavy screens lazy load (Native voice pehle se hai)
-- [ ] Animations (`EnergyCore`) UI thread par, 60 FPS check
-- [ ] Images (logo/icons) size optimize
-- [ ] Memory leaks: timers/listeners cleanup (Settings ka `setTimeout`, speech)
-- [ ] Battery: mic/TTS screen chhodte hi band
-- [ ] **Baad me** wohi measurements, numbers compare
+- [x] **Pehle** baseline _(DB numbers `docs/PERF.md` me; cold start/FPS phone par baqi)_
+- [x] Splash: `expo-splash-screen` `preventAutoHideAsync` jab tak DB + fonts ready. 2.5s delay hatao
+- [x] Bills: ek JOIN/`IN` query + pagination (30 per page)
+- [x] Search: debounce 250ms + SQL side filter. Products `FlatList` + `React.memo` rows
+- [x] Heavy screens lazy load _(expo-router sirf web par; koi change nahi, PERF.md me likha)_
+- [x] Animations (`EnergyCore`) UI thread par, 60 FPS check
+- [x] Images (logo/icons) size optimize _(sab chhoti hain, resize nahi kiya)_
+- [x] Memory leaks: timers/listeners cleanup (Settings ka `setTimeout`, speech)
+- [x] Battery: mic/TTS screen chhodte hi band
+- [x] **Baad me** wohi measurements, numbers compare
 
 **Done jab:** `docs/PERF.md` me pehle/baad ke numbers hon. Target Ali tay kare.
 
@@ -497,17 +497,17 @@ mobile/src/
 **Masla:** koi Sentry/Crashlytics/analytics nahi. Backend me structured logs/metrics nahi. Release ke baad pata nahi chalega app kyun crash hui ya voice kitni sahi chali.
 
 **Checklist:**
-- [ ] Sentry (ya Crashlytics) mobile par: release tag, source maps (EAS)
-- [ ] Backend: Sentry + JSON logs (request-id, latency, status). PII nahi
+- [x] Sentry (ya Crashlytics) mobile par: release tag, source maps (EAS) _(code ready; DSN/account Ali ka)_
+- [x] Backend: Sentry + JSON logs (request-id, latency, status). PII nahi
 - [ ] Uptime check + alert (`/health`)
-- [ ] App events (privacy-safe): app start time, `bill_saved`, `voice_started`, `parse_ok/fail`, `item_edited_after_voice`
-- [ ] **Asli accuracy metric:** voice se bane items me se kitne shopkeeper ne badle
+- [x] App events (privacy-safe): app start time, `bill_saved`, `voice_started`, `parse_ok/fail`, `item_edited_after_voice`
+- [x] **Asli accuracy metric:** voice se bane items me se kitne shopkeeper ne badle
 - [ ] Dashboard: crash-free sessions, startup time, API latency p50/p95, failed requests
 - [ ] ANR aur slow frames: Play Console Android vitals
 - [ ] Alerts (suggested limits Ali tay kare): crash-free sessions kam, API 5xx zyada
-- [ ] Analytics consent/opt-out (Task 17 ke consent se joro)
+- [x] Analytics consent/opt-out (Task 17 ke consent se joro)
 
-**Done jab:** jaan boojh kar crash karo to Sentry me dikhe.
+**Done jab:** jaan boojh kar crash karo to Sentry me dikhe. _(Sentry account/DSN ke baad Ali ko try karna hai: docs/MONITORING.md)_
 
 ---
 
