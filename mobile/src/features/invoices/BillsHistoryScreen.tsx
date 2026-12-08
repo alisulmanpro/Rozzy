@@ -8,12 +8,17 @@ import { useSearchList } from '@/shared/hooks/useSearchList';
 import { BillCard, EmptyState, ErrorState, LoadingList, Screen, SearchBar } from '@/shared/ui';
 import { fontSizes, fontWeights, fonts, makeStyles, spacing } from '@/shared/theme';
 
+const PAGE_SIZE = 30;
+
 export default function BillsHistoryScreen() {
   const styles = useStyles();
   const { bills } = useServices();
   const [search, setSearch] = useState('');
-  const load = useCallback((q: string) => bills.list(q, 500, 0), [bills]);
-  const list = useSearchList('bills', search, load);
+  const [pages, setPages] = useState(1);
+  const load = useCallback((q: string, limit = PAGE_SIZE) => bills.list(q, limit, 0), [bills]);
+  const list = useSearchList('bills', search, load, pages * PAGE_SIZE);
+  // a full page means there may be more: ask for the next one when the end is reached
+  const hasMore = !list.loading && !list.error && list.rows.length >= pages * PAGE_SIZE;
 
   const empty = list.loading ? (
     <LoadingList />
@@ -37,15 +42,19 @@ export default function BillsHistoryScreen() {
         <Text style={styles.title} accessibilityRole="header">
           Bills
         </Text>
-        <Text style={styles.count}>{`${list.rows.length} bills`}</Text>
+        <Text style={styles.count}>{`${list.rows.length}${hasMore ? '+' : ''} bills`}</Text>
       </View>
       <FlatList
         data={list.error ? [] : list.rows}
         keyExtractor={(b) => b.id}
-        ListHeaderComponent={<SearchBar placeholder="Bill number ya customer search karein" value={search} onChangeText={setSearch} />}
+        ListHeaderComponent={<SearchBar placeholder="Bill number ya customer search karein" value={search} onChangeText={(t) => { setSearch(t); setPages(1); }} />}
         ListEmptyComponent={empty}
         contentContainerStyle={styles.list}
         renderItem={({ item }) => <BillCard bill={item} showDate />}
+        onEndReached={() => hasMore && setPages((p) => p + 1)}
+        onEndReachedThreshold={0.5}
+        initialNumToRender={10}
+        windowSize={7}
         refreshing={false}
         onRefresh={list.reload}
         showsVerticalScrollIndicator={false}

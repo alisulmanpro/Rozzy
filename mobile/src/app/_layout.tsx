@@ -10,11 +10,15 @@ import { Poppins_600SemiBold } from '@expo-google-fonts/poppins/600SemiBold';
 import { Poppins_700Bold } from '@expo-google-fonts/poppins/700Bold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 
 import { ServicesProvider, useServices } from '@/data/ServicesProvider';
 import { ErrorBoundary, OfflineBanner } from '@/shared/ui';
 import { fonts, makeStyles, ThemeProvider, useTheme } from '@/shared/theme';
+
+// B19: keep the native splash up until fonts and the database are ready (no fixed 2.5 s wait)
+void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 /** Root: theme (light/dark from the phone), services (DI), crash guard, fonts, database. */
 export default function RootLayout() {
@@ -71,6 +75,11 @@ function AppShell() {
       mounted = false;
     };
   }, [database]);
+
+  const ready = (loaded || !!fontError) && (databaseReady || !!databaseError);
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
 
   if (fontError || databaseError) {
     return (

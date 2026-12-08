@@ -92,21 +92,22 @@ export async function listBills(
     offset,
   );
 
-  const bills: BillRecord[] = [];
-
-  for (const row of rows) {
-    const items = await db.getAllAsync<BillItemRow>(
-      `SELECT id, bill_id, product_id, product_name, quantity_milli,
-              unit, unit_price_paisa, line_total_paisa
-       FROM bill_items
-       WHERE bill_id = ? AND shop_id = ?
-       ORDER BY rowid ASC`,
-      row.id,
-      shopId,
-    );
-
-    bills.push(mapBill(row, items));
+  // B20: one query for the items of all bills on this page (was one query per bill)
+  if (rows.length === 0) return [];
+  const itemRows = await db.getAllAsync<BillItemRow>(
+    `SELECT id, bill_id, product_id, product_name, quantity_milli,
+            unit, unit_price_paisa, line_total_paisa
+     FROM bill_items
+     WHERE shop_id = ? AND bill_id IN (${rows.map(() => '?').join(',')})
+     ORDER BY rowid ASC`,
+    shopId,
+    ...rows.map((r) => r.id),
+  );
+  const byBill = new Map<string, BillItemRecord[]>();
+  for (const item of itemRows) {
+    const list = byBill.get(item.bill_id);
+    if (list) list.push(item);
+    else byBill.set(item.bill_id, [item]);
   }
-
-  return bills;
+  return rows.map((row) => mapBill(row, byBill.get(row.id) ?? []));
 }

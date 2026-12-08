@@ -41,7 +41,7 @@ export interface BillService {
 export interface ProductService {
   create(input: CreateProductInput): Promise<ProductRecord>;
   getById(productId: string): Promise<ProductRecord | null>;
-  list(search?: string): Promise<ProductRecord[]>;
+  list(search?: string, limit?: number): Promise<ProductRecord[]>;
   update(productId: string, input: UpdateProductInput): Promise<ProductRecord>;
   remove(productId: string): Promise<void>;
   ensureCatalogueSeeded(shopId: string): Promise<number>;

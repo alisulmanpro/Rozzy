@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useDataVersion, type DataKind } from '@/state/dataVersion';
 
+import { useDebouncedValue } from './useDebouncedValue';
+
 export type ListState<T> = {
   rows: T[];
   loading: boolean;
@@ -13,7 +15,17 @@ export type ListState<T> = {
   reload: () => void;
 };
 
-export function useSearchList<T>(kind: DataKind, search: string, load: (search: string) => Promise<T[]>): ListState<T> {
+/**
+ * `search` is debounced (250 ms, Task 15) so typing "ata" is one query, not three.
+ * `limit` is for paged lists: raise it to load the next page (the whole list is read again, which is cheap).
+ */
+export function useSearchList<T>(
+  kind: DataKind,
+  typed: string,
+  load: (search: string, limit?: number) => Promise<T[]>,
+  limit?: number,
+): ListState<T> {
+  const search = useDebouncedValue(typed, 250);
   const version = useDataVersion(kind);
   const [rows, setRows] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
@@ -23,7 +35,7 @@ export function useSearchList<T>(kind: DataKind, search: string, load: (search: 
   useEffect(() => {
     let active = true;
 
-    load(search)
+    load(search, limit)
       .then((next) => {
         if (!active) return;
         setRows(next);
@@ -41,7 +53,7 @@ export function useSearchList<T>(kind: DataKind, search: string, load: (search: 
     };
     // load is a service function: stable for the app's life
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, version, retry]);
+  }, [search, version, retry, limit]);
 
   const reload = useCallback(() => {
     setLoading(true);

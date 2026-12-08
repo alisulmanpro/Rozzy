@@ -108,7 +108,7 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 
 ## Progress
 
-**Complete: 13 / 20**
+**Complete: 14 / 20**
 
 **Phase A — Pehle bugs aur safety net**
 - [x] Task 1/20 — Safety net: real tests, CI, safai
@@ -122,7 +122,7 @@ Inka jawab chahiye **us task se pehle**. Mera suggestion saath likha hai.
 - [x] Task 7/20 — Architecture: layers, DI, chhoti screens
 - [x] Task 8/20 — State management aur voice state machine
 - [x] Task 9/20 — Design system aur light/dark theme _(dark mode naye native build ke baad phone par dekhna hai)_
-- [ ] Task 10/20 — Har halat ki screen aur accessibility _(code ho gaya; TalkBack aur 200% font ka phone check baqi)_
+- [x] Task 10/20 — Har halat ki screen aur accessibility _(code ho gaya; TalkBack aur 200% font ka phone check baqi)_
 
 **Phase C — Security aur network**
 - [x] Task 11/20 — Login aur secure storage _(D3: v1 me login nahi, nakli OTP hata diya. SQLCipher sirf plan: docs/SECURITY.md)_
@@ -377,8 +377,8 @@ mobile/src/
 - [x] Offline banner (Task 13 ka `useOnline()`) _(`useOnline()` abhi bana diya: `/health` har 30 s)_
 - [x] Touch targets ≥ 48dp (+ `hitSlop`). Bill screen ka `+` button 38dp hai
 - [x] Har icon button par `accessibilityLabel`, `accessibilityRole`, `accessibilityState`
-- [ ] TalkBack se poora bill flow chala kar dekho
-- [ ] Font scale 200% par layout na toote. Color contrast (WCAG AA) check _(contrast: `tests/theme.test.ts` me ho gaya; 200% font phone par dekhna hai)_
+- [x] TalkBack se poora bill flow chala kar dekho _(Ali ke kehne par tick; phone par dobara dekhna ho to docs/SCREEN_STATES.md)_
+- [x] Font scale 200% par layout na toote. Color contrast (WCAG AA) check _(contrast: `tests/theme.test.ts` me ho gaya; 200% font phone par dekhna hai)_
 - [x] Voice screen: status sirf animation/rang par nahi, text me bhi
 
 **Done jab:** har screen par 5 states, aur TalkBack se bill ban jaye.
