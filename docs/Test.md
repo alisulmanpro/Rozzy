@@ -13,7 +13,7 @@ Result likhne ke liye is file me `[ ]` ko `[x]` karein, ya `Fail: ...` likhein. 
    ```bash
    cd mobile && pnpm install && pnpm run android      # USB, "Install via USB" on
    ```
-4. App me Settings ▸ Server address: `http://<laptop-ip>:8000`, "Test connection" dabayein. "ok" aana chahiye.
+4. App me Settings ▸ Server address: `http://<laptop-ip>:8000`, connection test button dabayein. "Rabta kamiyab!" aana chahiye.
 5. Test shuru karne se pehle: Settings ▸ Language = Roman Urdu. Ek test dukaan banayein, 5-6 products (Ata, Cheeni, Doodh, Chai patti, Ande, Ilachi).
 
 ## 1. Roz ka kaam (sab se pehle, 15 minute)
