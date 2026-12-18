@@ -16,18 +16,12 @@ import ProductCard from './components/ProductCard';
 
 export default function ProductsScreen() {
   const styles = useStyles();
-  const { products, shops } = useServices();
+  const { products } = useServices();
   const [query, setQuery] = useState('');
 
-  // a new shop starts with the catalogue of common items
   const load = useCallback(
-    async (search: string) => {
-      const rows = await products.list(search);
-      if (rows.length > 0 || search) return rows;
-      const shop = await shops.getActive();
-      return shop && (await products.ensureCatalogueSeeded(shop.id)) > 0 ? products.list(search) : rows;
-    },
-    [products, shops],
+    (search: string) => products.list(search),
+    [products],
   );
   const list = useSearchList('products', query, load);
 
