@@ -9,7 +9,7 @@ const ACTIVE_SHOP_SETTING = 'active_shop_id';
 const SESSION_SETTING = 'session_active';
 
 export async function createShop(input: CreateShopInput): Promise<Shop> {
-  forgetActiveShop();
+  clearActiveShopCache();
   const name = input.name.trim();
 
   if (!name) {
@@ -46,7 +46,7 @@ export async function createShop(input: CreateShopInput): Promise<Shop> {
     );
   });
 
-  forgetActiveShop();
+  clearActiveShopCache();
 
   const shop = await db.getFirstAsync<Shop>(
     'SELECT * FROM shops WHERE id = ?',
@@ -65,7 +65,7 @@ export async function createShop(input: CreateShopInput): Promise<Shop> {
  * It starts empty (the shop's products and bills come with the first sync, so the catalogue is not seeded here).
  */
 export async function adoptSyncedShop(input: { id: string; name: string }): Promise<Shop> {
-  forgetActiveShop();
+  clearActiveShopCache();
   const db = await getDatabase();
   const now = new Date().toISOString();
   await writeTransaction(db, async () => {
@@ -78,7 +78,7 @@ export async function adoptSyncedShop(input: { id: string; name: string }): Prom
       ACTIVE_SHOP_SETTING, input.id, now, SESSION_SETTING, now,
     );
   });
-  forgetActiveShop();
+  clearActiveShopCache();
   const shop = await db.getFirstAsync<Shop>('SELECT * FROM shops WHERE id = ?', input.id);
   if (!shop) throw new Error('Shop could not be opened.');
   return shop;
@@ -118,7 +118,7 @@ export async function getSavedShop(): Promise<Shop | null> {
 // every call, so without this each query cost two more. Anything that changes the session clears it.
 let activeShopCache: { db: object; shop: Shop | null } | null = null;
 
-function forgetActiveShop() {
+export function clearActiveShopCache() {
   activeShopCache = null;
 }
 
@@ -162,7 +162,7 @@ async function readActiveShop(db: Awaited<ReturnType<typeof getDatabase>>): Prom
 }
 
 async function writeSession(active: boolean): Promise<void> {
-  forgetActiveShop();
+  clearActiveShopCache();
   const db = await getDatabase();
   await enqueueWrite(() => db.runAsync(
     `INSERT OR REPLACE INTO device_settings (setting_key, setting_value, updated_at)
@@ -171,7 +171,7 @@ async function writeSession(active: boolean): Promise<void> {
     active ? '1' : '0',
     new Date().toISOString(),
   ));
-  forgetActiveShop();
+  clearActiveShopCache();
 }
 
 /**
@@ -212,7 +212,7 @@ export async function startSession(): Promise<Shop | null> {
 }
 
 export async function setActiveShop(shopId: string): Promise<void> {
-  forgetActiveShop();
+  clearActiveShopCache();
   const db = await getDatabase();
 
   const shop = await db.getFirstAsync<{ id: string }>(
@@ -232,14 +232,14 @@ export async function setActiveShop(shopId: string): Promise<void> {
     shopId,
     new Date().toISOString(),
   ));
-  forgetActiveShop();
+  clearActiveShopCache();
 }
 
 export async function updateShopLanguage(
   shopId: string,
   language: string,
 ): Promise<void> {
-  forgetActiveShop();
+  clearActiveShopCache();
   const db = await getDatabase();
   await enqueueWrite(() => db.runAsync(
     `UPDATE shops SET language = ?, updated_at = ? WHERE id = ?`,
@@ -247,5 +247,5 @@ export async function updateShopLanguage(
     new Date().toISOString(),
     shopId,
   ));
-  forgetActiveShop();
+  clearActiveShopCache();
 }

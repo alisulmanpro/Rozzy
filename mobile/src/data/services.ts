@@ -21,6 +21,7 @@ import type {
 
 import * as api from './api/client';
 import { getDatabase } from './db/database';
+import * as developerDatabase from './db/developerDatabase';
 import { cloud as cloudApi, sendTrainingSample, type CloudStatus } from './sync/cloud';
 import { createTelemetry, type Telemetry } from './telemetry/telemetry';
 import * as deviceSettings from './repositories/deviceSettings';
@@ -105,6 +106,9 @@ export interface ServerSettings {
 export interface DatabaseService {
   /** Opens the database and runs migrations. The app waits for this before the first screen. */
   open(): Promise<void>;
+  listTables(): Promise<string[]>;
+  readRows(table: string, page: number): Promise<{ rows: Record<string, unknown>[]; total: number }>;
+  flush(): Promise<void>;
 }
 
 export type AppServices = {
@@ -152,7 +156,7 @@ export function createAppServices(
   });
 
   return {
-    database: { open: async () => void (await getDatabase()) },
+    database: { open: async () => void (await getDatabase()), listTables: developerDatabase.listDatabaseTables, readRows: developerDatabase.readDatabaseRows, flush: developerDatabase.flushLocalDatabase },
     bills: {
       create: reporting(billRepo.createBill, onChange, billWrite),
       cancel: reporting(billRepo.cancelBill, onChange, billWrite),
