@@ -2,7 +2,6 @@ import { randomUUID } from 'expo-crypto';
 
 import { getDatabase } from '@/data/db/database';
 import { enqueueWrite, writeTransaction } from '@/data/db/writeQueue';
-import { seedShopCatalogue } from '@/data/repositories/catalogueSeeder';
 import type { Shop, CreateShopInput } from '@/domain/records';
 export type { Shop, CreateShopInput } from '@/domain/records';
 
@@ -57,9 +56,6 @@ export async function createShop(input: CreateShopInput): Promise<Shop> {
   if (!shop) {
     throw new Error('Shop was saved but could not be retrieved.');
   }
-
-  // Seed the catalogue Pakistani grocery products into SQLite for the new shop
-  await seedShopCatalogue(id);
 
   return shop;
 }
