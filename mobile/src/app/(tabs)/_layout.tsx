@@ -50,21 +50,11 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="products"
-        options={{
-          title: 'Products',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="cube-outline" color={color} size={size} />
-          ),
-        }}
+        options={{ href: null }}
       />
       <Tabs.Screen
         name="customers"
-        options={{
-          title: 'Customers',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="people-outline" color={color} size={size} />
-          ),
-        }}
+        options={{ href: null }}
       />
       <Tabs.Screen
         name="settings"

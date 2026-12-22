@@ -24,6 +24,12 @@ from .observability import (EVENT_NAMES, MAX_EVENTS_PER_REQUEST, METRICS, METRIC
 from .sync import db as sync_db
 from .sync.routes import router as sync_router
 from .security import CORS_ORIGINS, SecurityMiddleware
+from .google_auth import router as google_auth_router
+from rozzy_nlu.urdu_normalizer import (
+    normalize_urdu,
+    has_unresolved_urdu,
+)
+
 
 DEFAULT_MODEL = pathlib.Path(__file__).resolve().parents[2] / "nlu" / "models" / MODEL_NAME
 MODEL_PATH = pathlib.Path(os.getenv("ROZZY_MODEL", DEFAULT_MODEL))
@@ -76,7 +82,19 @@ class ParseRequest(BaseModel):
 
 
 def _parse_uncached(text: str) -> dict:
-    result = predict(_state["model"], text)
+    normalized = normalize_urdu(text)
+
+    if has_unresolved_urdu(normalized):
+        return {
+            "text": text,
+            "language_guess": "Urdu",
+            "language_confidence": 0.0,
+            "items": [],
+            "needs_review": True,
+        }
+
+    result = predict(_state["model"], normalized)
+    result["text"] = text
     if len(result["items"]) > MAX_ITEMS:
         result["items"] = result["items"][:MAX_ITEMS]
         result["needs_review"] = True
@@ -173,3 +191,5 @@ def metrics(authorization: str = Header(default="")):
 app.include_router(router)
 app.include_router(router, prefix="/v1")
 app.include_router(sync_router, prefix="/v1")
+
+app.include_router(google_auth_router, prefix="/v1")

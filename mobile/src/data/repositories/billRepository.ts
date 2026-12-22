@@ -30,6 +30,10 @@ export async function createBill(
   const db = await getDatabase();
   const shopId = await requireActiveShopId();
 
+  if (input.voiceSession && input.voiceSession.shopId !== shopId) {
+    throw new Error('The active shop has changed.');
+  }
+
   const discountPaisa = requirePaisa(input.discountPaisa ?? 0, 'discount');
   const paidPaisa = requirePaisa(input.paidPaisa, 'paid amount');
 
@@ -56,6 +60,30 @@ export async function createBill(
   const now = new Date().toISOString();
 
   await writeTransaction(db, async () => {
+    if (input.voiceSession) {
+      const session = await db.getFirstAsync<{ shop_id: string }>(
+        `SELECT a.shop_id
+         FROM google_accounts a
+         JOIN device_settings active
+           ON active.setting_key = 'active_shop_id'
+           AND active.setting_value = a.shop_id
+         JOIN device_settings session
+           ON session.setting_key = 'session_active'
+           AND session.setting_value = '1'
+         WHERE a.account_id = ? AND a.shop_id = ?`,
+        input.voiceSession.accountId,
+        shopId,
+      );
+
+      if (!session) {
+        throw new Error('The voice billing session is no longer active.');
+      }
+
+      if (!clientBillId) {
+        throw new Error('Voice billing requires a unique bill ID.');
+      }
+    }
+
     if (clientBillId) {
       const existing = await db.getFirstAsync<{ id: string }>(
         `SELECT id FROM bills WHERE shop_id = ? AND client_bill_id = ?`,
@@ -177,7 +205,9 @@ export async function createBill(
     }
 
     // The cart is now a bill: its saved draft goes in the same transaction.
-    await db.runAsync('DELETE FROM cart_drafts WHERE shop_id = ?', shopId);
+    if (!input.voiceSession) {
+      await db.runAsync('DELETE FROM cart_drafts WHERE shop_id = ?', shopId);
+    }
   });
 
   const bill = await getBillById(billId);

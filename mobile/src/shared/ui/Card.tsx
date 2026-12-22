@@ -31,10 +31,11 @@ const useStyles = makeStyles((colors, shadows) => ({
   card: {
     backgroundColor: colors.surface,
     borderColor: colors.borderCard,
-    borderRadius: radii.lg,
+    borderRadius: radii.sheet,
+    ...shadows.card,
     borderWidth: 1,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.lg,
   },
   pressed: { opacity: 0.8 },
 }));

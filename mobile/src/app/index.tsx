@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Image, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,9 +7,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useServices } from '@/data/ServicesProvider';
 import { fontSizes, fontWeights, fonts, makeStyles, spacing, voicePalette } from '@/shared/theme';
 import { useSessionActions } from '@/state/useSessionActions';
+import { useSessionStore } from '@/state/sessionStore';
 
 export default function SplashScreen() {
   const session = useSessionActions();
+  const checked = useSessionStore((s) => s.checked);
+  const accountId = useSessionStore((s) => s.accountId);
+  const shop = useSessionStore((s) => s.shop);
+
   const { telemetry } = useServices();
   const styles = useStyles();
   useEffect(() => {
@@ -21,26 +26,41 @@ export default function SplashScreen() {
   }, []);
 
   useEffect(() => {
+    if (checked) return;
+
     let isMounted = true;
 
-    // B19: no fixed delay. The native splash stays until fonts + database are ready (_layout.tsx),
-    // then this screen checks the saved shop and moves on at once.
-    (async () => {
-      try {
-        const activeShop = await session.check();
-        if (!isMounted) return;
-        telemetry.track('app_start', { ms: Math.round(performance.now()) });   // JS start until the first screen
-        router.replace(activeShop ? '/home' : '/login');
-      } catch (error) {
-        console.error('Unable to load saved shop:', error);
-        if (isMounted) router.replace('/login');
-      }
-    })();
+    void session.check()
+      .then(() => {
+        if (isMounted) {
+          telemetry.track('app_start', {
+            ms: Math.round(performance.now()),
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Unable to restore session:', error);
+
+        if (isMounted) {
+          useSessionStore.getState().setSession(null, null);
+        }
+      });
 
     return () => {
       isMounted = false;
     };
-  }, [session, telemetry]);
+  }, [checked, session, telemetry]);
+
+  if (checked) {
+    return (
+      <Redirect
+        href={
+          !accountId ? '/login' :
+          shop ? '/home' : '/shop-setup'
+        }
+      />
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>

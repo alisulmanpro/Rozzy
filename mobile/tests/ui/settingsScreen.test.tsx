@@ -1,6 +1,6 @@
 /** Task 19: Settings screen: shop info, language change, logout asks first. */
 import { Alert } from 'react-native';
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { render, screen, userEvent } from '@testing-library/react-native';
 
 import SettingsScreen from '@/features/settings/SettingsScreen';
 
@@ -24,27 +24,29 @@ function setup() {
 }
 
 describe('SettingsScreen', () => {
-  it('shows the shop name and city', async () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('shows shop name and city inside Shop Profile', async () => {
     await render(setup().tree);
+    await userEvent.press(screen.getByRole('button', { name: 'Shop Profile' }));
     expect(await screen.findByText('Khan General Store')).toBeTruthy();
-    expect(screen.getByText(/Multan/)).toBeTruthy();
+    expect(screen.getByText('Multan')).toBeTruthy();
   });
 
-  it('saves the language when it is changed', async () => {
-    const { shops, tree } = setup();
-    await render(tree);
-    await screen.findByText('Khan General Store');
-    await userEvent.press(screen.getByText('Punjabi'));
-    await waitFor(() => expect(shops.updateLanguage).toHaveBeenCalledWith('s1', 'Punjabi'));
+  it('shows Urdu female assistant preferences', async () => {
+    await render(setup().tree);
+    await userEvent.press(screen.getByRole('button', { name: 'Voice Assistant' }));
+    expect(screen.getByText('Urdu')).toBeTruthy();
+    expect(screen.getByText('Female')).toBeTruthy();
+    expect(screen.getByText('Hello Rozzy')).toBeTruthy();
   });
 
-  it('asks before logging out', async () => {
+  it('asks before signing out', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await render(setup().tree);
-    await screen.findByText('Khan General Store');
-    await userEvent.press(screen.getByText(/Logout/i));
+    await userEvent.press(screen.getByRole('button', { name: 'Sign Out' }));
     expect(alert).toHaveBeenCalled();
-    expect(alert.mock.calls[0][0]).toBe('Logout');
+    expect(alert.mock.calls[0][0]).toBe('Sign Out');
     expect(mockReplace).not.toHaveBeenCalled();
   });
 });

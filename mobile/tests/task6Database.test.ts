@@ -262,7 +262,7 @@ describe('migration runner', () => {
   };
 
   it('has one step per version up to the latest', () => {
-    expect(MIGRATIONS.map((m) => m.version)).toEqual([2, 3, 4, 5]);
+    expect(MIGRATIONS.map((m) => m.version)).toEqual([2, 3, 4, 5, 6]);
     expect(MIGRATIONS[MIGRATIONS.length - 1].version).toBe(DATABASE_VERSION);
   });
 

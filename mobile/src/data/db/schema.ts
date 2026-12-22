@@ -7,7 +7,7 @@
 //
 // INITIAL_SCHEMA_SQL is always the LATEST schema: a fresh install gets it directly.
 // An old database is moved up step by step by the files in migrations/.
-export const DATABASE_VERSION = 5;
+export const DATABASE_VERSION = 6;
 
 // Shared by the fresh schema and migration 004, so both are the same.
 export const V4_SQL = `
@@ -93,6 +93,15 @@ ${note('sync_bills_cancel', 'UPDATE OF bill_status', 'bills', 'bill', `${SYNC_ON
 ${note('sync_ledger_insert', 'INSERT', 'customer_ledger', 'customer_ledger')}
 ${note('sync_payments_insert', 'INSERT', 'bill_payments', 'bill_payment')}
 ${note('sync_stock_insert', 'INSERT', 'stock_movements', 'stock_movement')}
+`;
+
+export const V6_SQL = `
+CREATE TABLE IF NOT EXISTS google_accounts (
+  account_id TEXT PRIMARY KEY NOT NULL,
+  shop_id TEXT UNIQUE NOT NULL,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (shop_id) REFERENCES shops(id)
+);
 `;
 
 export const INITIAL_SCHEMA_SQL = `
@@ -277,4 +286,6 @@ CREATE INDEX idx_stock_movements_bill
 
 CREATE INDEX idx_customer_ledger_customer
   ON customer_ledger(shop_id, customer_id, created_at);
-${V4_SQL}${V5_SQL}`;
+${V4_SQL}${V5_SQL}
+${V6_SQL}
+`;

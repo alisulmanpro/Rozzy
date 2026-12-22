@@ -16,6 +16,18 @@ import { ApiError } from '@/domain/apiError';
 import { pendingCount, readSettings, startSyncing, stopSyncing, syncNow, type SyncApi } from './engine';
 
 const TOKEN_KEY = 'rozzy_shop_token';
+
+// Temporarily paused until Google account isolation is complete.
+const CLOUD_ACCOUNT_ISOLATION_READY: boolean = false;
+
+function requireCloudAccess(): void {
+  if (!CLOUD_ACCOUNT_ISOLATION_READY) {
+    throw new Error(
+      'Cloud backup is temporarily unavailable.'
+    );
+  }
+}
+
 const recordSchema = z.object({ seq: z.number(), entity: z.string(), id: z.string(), updated_at: z.string(), data: z.record(z.string(), z.unknown()) });
 const pullSchema = z.object({ records: z.array(recordSchema), next: z.number(), more: z.boolean() });
 
@@ -56,6 +68,7 @@ function newDeviceCode(): string {
 /** One scrubbed sample for retraining. Needs cloud backup (the shop token) and the shopkeeper's consent; never throws. */
 export async function sendTrainingSample(sample: { text: string; final_items: unknown[] }): Promise<void> {
   try {
+    if (!CLOUD_ACCOUNT_ISOLATION_READY) return;
     const token = await SecureStore.getItemAsync(TOKEN_KEY);
     if (token) await call('/training/samples', 'POST', token, sample);
   } catch {
@@ -65,6 +78,14 @@ export async function sendTrainingSample(sample: { text: string; final_items: un
 
 export const cloud = {
   async status(): Promise<CloudStatus> {
+    if (!CLOUD_ACCOUNT_ISOLATION_READY) {
+      return {
+        enabled: false,
+        lastSync: null,
+        pending: 0,
+        code: null,
+      };
+    }
     const db = await getDatabase();
     const s = await readSettings(db);
     const token = s.enabled ? await SecureStore.getItemAsync(TOKEN_KEY) : null;
@@ -73,6 +94,7 @@ export const cloud = {
 
   /** First phone: creates the shop in the cloud, then sends everything that is already here. */
   async enable(): Promise<CloudStatus> {
+    requireCloudAccess();
     const db = await getDatabase();
     const shop = await getActiveShop();
     if (!shop) throw new Error('Pehle dukaan banayein.');
@@ -85,6 +107,7 @@ export const cloud = {
 
   /** Second phone: joins the shop with the code from the first phone. */
   async join(code: string): Promise<CloudStatus> {
+    requireCloudAccess();
     const [shopId, token] = code.trim().split('.');
     if (!shopId || !token) throw new Error('Code galat hai. Pehle phone ka code poora copy karein.');
     const info = z.object({ shop_id: z.string(), name: z.string() }).parse(await call('/sync/shop', 'GET', token));
@@ -98,6 +121,7 @@ export const cloud = {
   },
 
   async syncNow(): Promise<CloudStatus> {
+    requireCloudAccess();
     // Task 20 kill switch: the server can pause sync for everyone (docs/RELEASE.md)
     if (!isEnabled('sync')) throw new Error('Cloud backup abhi kuch der ke liye band hai. Aapka data phone par mehfooz hai.');
     const db = await getDatabase();
@@ -109,6 +133,7 @@ export const cloud = {
 
   /** Turns sync off on this phone. `deleteCloudCopy`: also erases the shop from the server for every phone. */
   async disable(deleteCloudCopy: boolean): Promise<CloudStatus> {
+    requireCloudAccess();
     const db = await getDatabase();
     const token = await SecureStore.getItemAsync(TOKEN_KEY);
     if (deleteCloudCopy && token) await call('/sync/shop', 'DELETE', token);

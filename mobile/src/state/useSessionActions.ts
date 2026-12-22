@@ -1,7 +1,3 @@
-/**
- * Log in, set up a shop, log out (Task 8). Each one updates the database AND the stores,
- * so no screen forgets one half (e.g. logging out but leaving the old shop's cart on screen).
- */
 import { useMemo } from 'react';
 
 import { useServices } from '@/data/ServicesProvider';
@@ -11,38 +7,92 @@ import { stopCartDraftSync } from './cartDraftSync';
 import { useSessionStore } from './sessionStore';
 
 export function useSessionActions() {
-  const { shops } = useServices();
+  const { shops, auth } = useServices();
 
   return useMemo(() => {
-    const setShop = (shop: Shop | null) => useSessionStore.getState().setShop(shop);
+    const setSession = (accountId: string | null, shop: Shop | null) =>
+      useSessionStore.getState().setSession(accountId, shop);
 
     return {
-      /** At start: is a shop signed in on this phone? */
       async check(): Promise<Shop | null> {
-        const shop = await shops.getActive();
-        setShop(shop);
-        return shop;
-      },
-      /** B16: opens the shop that is already on this phone, never a new empty one. */
-      async login(): Promise<Shop | null> {
-        const shop = await shops.startSession();
-        setShop(shop);
-        return shop;
-      },
-      async createShop(input: CreateShopInput): Promise<Shop> {
-        const shop = await shops.create(input);
-        setShop(shop);
-        return shop;
-      },
-      /** The cart draft stays in the database for next time; the screen starts empty. */
-      async logout(): Promise<void> {
-        stopCartDraftSync();
-        try {
+        const accountId = await auth.getSession();
+
+        if (!accountId) {
           await shops.endSession();
+          setSession(null, null);
+          return null;
+        }
+
+        const shop = await shops.startGoogleSession(accountId);
+        setSession(accountId, shop);
+        return shop;
+      },
+
+      async loginWithGoogle(): Promise<{
+        shop: Shop | null;
+      } | null> {
+        const account = await auth.signInWithGoogle();
+
+        if (!account) return null;
+
+        await stopCartDraftSync();
+        setSession(null, null);
+        await shops.endSession();
+        await auth.clearSession();
+
+        try {
+          const shop = await shops.startGoogleSession(
+            account.account_id,
+          );
+
+          await auth.saveSession(account.account_id);
+          setSession(account.account_id, shop);
+
+          return { shop };
+        } catch (error) {
+          await shops.endSession();
+          await auth.clearSession();
+          throw error;
+        }
+      },
+
+      async createShop(input: CreateShopInput): Promise<Shop> {
+        const accountId = await auth.getSession();
+
+        if (!accountId) {
+          throw new Error('Please sign in with Google first.');
+        }
+
+        const existing = await shops.startGoogleSession(accountId);
+
+        if (existing) {
+          setSession(accountId, existing);
+          return existing;
+        }
+
+        const shop = await shops.create(input, accountId);
+        setSession(accountId, shop);
+        return shop;
+      },
+
+      async logout(): Promise<void> {
+        await stopCartDraftSync();
+        setSession(null, null);
+
+        try {
+          await auth.clearSession();
         } finally {
-          setShop(null);
+          try {
+            await shops.endSession();
+          } finally {
+            try {
+              await auth.signOutGoogle();
+            } finally {
+              setSession(null, null);
+            }
+          }
         }
       },
     };
-  }, [shops]);
+  }, [shops, auth]);
 }
