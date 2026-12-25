@@ -51,6 +51,7 @@ beforeEach(async () => {
 
   switchTo(A);
   shopId = (await createShop({ name: 'Ali Store' })).id;
+  expect(q(A, 'SELECT id FROM products WHERE shop_id = ?', shopId)).toHaveLength(0);
   ata = (await createProduct({ name: 'Test Ata', unit: 'kg', pricePaisa: 4000, stockMilli: 50000 })).id;
   customerId = (await createCustomer({ name: 'Ahmed' })).id;
   await startSyncing(A.db as never, { shopId, existingData: true });

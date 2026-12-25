@@ -179,6 +179,7 @@ function AppShell() {
         <Stack.Screen name="add-product" options={{ presentation: 'card' }} />
         <Stack.Screen name="customers" />
         <Stack.Screen name="dev/gallery" />
+        <Stack.Screen name="dev/database" />
       </Stack>
     </>
   );

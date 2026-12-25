@@ -5,6 +5,7 @@ import { Text } from 'react-native';
 import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 import BillScreen from '@/features/billing/BillScreen';
 import LoginScreen from '@/features/authentication/LoginScreen';
+import ProductsScreen from '@/features/products/ProductsScreen';
 import { emptyCart, useCartStore } from '@/state/cartStore';
 
 import { cheeni, fakeServices, withServices } from '../helpers/uiServices';
@@ -58,6 +59,16 @@ describe('LoginScreen', () => {
     await userEvent.press(await screen.findByText('Dukaan kholein'));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProductsScreen', () => {
+  it('leaves an empty shop empty when opened', async () => {
+    const ensureCatalogueSeeded = jest.fn();
+    const products = { list: jest.fn(async () => []), ensureCatalogueSeeded };
+    await render(withServices(fakeServices({ products }), <ProductsScreen />));
+    expect(await screen.findByText('Abhi koi product nahi')).toBeTruthy();
+    expect(ensureCatalogueSeeded).not.toHaveBeenCalled();
   });
 });
 

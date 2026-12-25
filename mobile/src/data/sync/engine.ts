@@ -108,6 +108,11 @@ async function pullAll(db: Db, api: SyncApi, token: string, shopId: string): Pro
 
 let running: Promise<SyncResult> | null = null;
 
+/** Wait for an in-flight sync before a developer reset. */
+export async function waitForSync(): Promise<void> {
+  if (running) await running.catch(() => undefined);
+}
+
 /** Push, then pull. One sync at a time: a second call waits for the running one. */
 /** The shop token is not kept in the database: the caller reads it from secure storage and passes it in. */
 export function syncNow(db: Db, api: SyncApi, token: string): Promise<SyncResult> {

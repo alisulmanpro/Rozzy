@@ -34,6 +34,7 @@ export default function DeveloperCard() {
         Developer
       </Text>
       <Button label="Components gallery" variant="secondary" onPress={() => router.push('/dev/gallery')} />
+      <Button label="Local database" variant="secondary" onPress={() => router.push('/dev/database')} />
       <VoiceTestingPanel selectedVoiceId={voiceId} onSelectVoice={pick} />
       {note ? <Text style={styles.note}>{note}</Text> : null}
     </Card>
