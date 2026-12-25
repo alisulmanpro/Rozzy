@@ -18,8 +18,14 @@ import type {
   Shop,
   UpdateProductInput,
 } from '@/domain/records';
+import type { AccountProfile, CloudShop, LocalProfile, ProfileEvent, ShopLocation } from '@/domain/account';
 
+import * as accountApi from './api/account';
 import * as api from './api/client';
+import { detectLocation } from './device/location';
+import { pickPhoto, removeSavedPhotos } from './device/photo';
+import * as profileEvents from './events/profileEvents';
+import * as profileRepo from './repositories/profileRepository';
 import { signInWithGoogle, signOutGoogle } from './api/nativeGoogleAuth';
 import {
   saveGoogleSession,
@@ -111,6 +117,8 @@ export interface ServerSettings {
 }
 
 export interface DatabaseService {
+  /** Removes everything on this phone (after the account is deleted). */
+  wipe(): Promise<void>;
   /** Opens the database and runs migrations. The app waits for this before the first screen. */
   open(): Promise<void>;
   listTables(): Promise<string[]>;
@@ -118,7 +126,35 @@ export interface DatabaseService {
   flush(): Promise<void>;
 }
 
+export interface AccountService {
+  signOut(): Promise<void>;
+  getProfile(): Promise<AccountProfile>;
+  updateFullName(fullName: string): Promise<void>;
+  updatePhoto(photo: { uri: string; mimeType: string }): Promise<void>;
+  getShop(): Promise<CloudShop | null>;
+  saveShop(shop: { id?: string; name: string; location?: ShopLocation }): Promise<void>;
+  delete(): Promise<void>;
+}
+
+/** The profile on this phone, and the events that carry its changes to the cloud. */
+export interface ProfileService {
+  get(accountId: string): Promise<LocalProfile>;
+  cache(accountId: string, profile: AccountProfile): Promise<void>;
+  save(accountId: string, changes: ProfileEvent[]): Promise<void>;
+  flush(): Promise<void>;
+  /** Stops sending; returns the function that starts it again. */
+  pause(): Promise<() => void>;
+  subscribe(listener: () => void): () => void;
+}
+
 export type AppServices = {
+  profile: ProfileService;
+  account: AccountService;
+  device: {
+    detectLocation(): Promise<ShopLocation>;
+    pickPhoto(): Promise<{ uri: string; mimeType: string } | null>;
+    removeSavedPhotos(): void;
+  };
   auth: {
     signInWithGoogle: typeof signInWithGoogle;
     signOutGoogle: typeof signOutGoogle;
@@ -170,6 +206,24 @@ export function createAppServices(
   });
 
   return {
+    account: {
+      signOut: accountApi.signOutAccount,
+      getProfile: accountApi.getProfile,
+      updateFullName: accountApi.updateFullName,
+      updatePhoto: accountApi.updatePhoto,
+      getShop: accountApi.getCloudShop,
+      saveShop: accountApi.saveCloudShop,
+      delete: accountApi.deleteAccount,
+    },
+    device: { detectLocation, pickPhoto, removeSavedPhotos },
+    profile: {
+      get: profileRepo.getLocalProfile,
+      cache: profileRepo.cacheProfile,
+      save: reporting(profileRepo.saveProfileChanges, onChange, ['shop']),
+      flush: profileEvents.flushProfileEvents,
+      pause: profileEvents.pauseProfileEvents,
+      subscribe: profileEvents.subscribeProfileEvents,
+    },
     auth: {
       signInWithGoogle,
       signOutGoogle,
@@ -177,7 +231,7 @@ export function createAppServices(
       getSession: getGoogleSession,
       clearSession: clearGoogleSession,
     },
-    database: { open: async () => void (await getDatabase()), listTables: developerDatabase.listDatabaseTables, readRows: developerDatabase.readDatabaseRows, flush: developerDatabase.flushLocalDatabase },
+    database: { wipe: developerDatabase.wipeLocalData, open: async () => void (await getDatabase()), listTables: developerDatabase.listDatabaseTables, readRows: developerDatabase.readDatabaseRows, flush: developerDatabase.flushLocalDatabase },
     bills: {
       create: reporting(billRepo.createBill, onChange, billWrite),
       cancel: reporting(billRepo.cancelBill, onChange, billWrite),

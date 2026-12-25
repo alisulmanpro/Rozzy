@@ -32,6 +32,9 @@ jobs:
       # the update must be built with the same environment values as the store build of that channel
       EXPO_PUBLIC_APP_ENV: ${{ inputs.channel }}
       EXPO_PUBLIC_API_URL: ${{ inputs.channel == 'production' && 'https://api.rozzy.example' || 'https://staging-api.rozzy.example' }}
+      # public values, same as eas.json (row level security protects the data)
+      EXPO_PUBLIC_SUPABASE_URL: https://jenreakyzsbwgbdzwwwd.supabase.co
+      EXPO_PUBLIC_SUPABASE_KEY: sb_publishable_Z5eQTV6flkWtPxZrdq83Nw_5tjRFd31
       # public ID (not a secret): set it as a variable of the staging and production environments, same value as eas.json
       EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
     steps:

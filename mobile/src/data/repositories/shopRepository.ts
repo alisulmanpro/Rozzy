@@ -23,7 +23,7 @@ export async function createShop(
   }
 
   const db = await getDatabase();
-  const id = randomUUID();
+  const id = input.id ?? randomUUID();
   const now = new Date().toISOString();
 
   await writeTransaction(db, async () => {

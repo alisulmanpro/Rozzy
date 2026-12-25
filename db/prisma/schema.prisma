@@ -1,0 +1,36 @@
+// The Supabase database. The app talks to Supabase directly (Auth + row level security),
+// so there is no generated Prisma client: Prisma owns the schema and the migrations.
+// Policies, triggers and functions are plain SQL inside the migration files.
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// One row per account; id = auth.users.id (foreign key added in SQL).
+model Profile {
+  id         String   @id @db.Uuid
+  email      String?
+  fullName   String   @default("") @map("full_name")
+  avatarUrl  String?  @map("avatar_url")
+  avatarPath String?  @map("avatar_path")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("profiles")
+}
+
+/// One shop per account, with the location taken at registration.
+model Shop {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId   String    @unique @default(dbgenerated("auth.uid()")) @map("owner_id") @db.Uuid
+  name      String
+  latitude  Float?
+  longitude Float?
+  accuracyM Float?    @map("accuracy_m")
+  address   String?
+  locatedAt DateTime? @map("located_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("shops")
+}

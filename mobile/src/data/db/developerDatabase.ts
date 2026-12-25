@@ -9,7 +9,7 @@ const PAGE_SIZE = 50;
 const DELETE_ORDER = [
   'bill_payments', 'stock_movements', 'bill_items', 'customer_ledger', 'cart_drafts',
   'bills', 'customers', 'products', 'app_settings', 'device_settings', 'google_accounts', 'shops',
-  'sync_outbox', 'sync_applying', 'sync_meta', 'sync_config',
+  'app_events', 'account_profile', 'sync_outbox', 'sync_applying', 'sync_meta', 'sync_config',
 ];
 
 function devOnly() {
@@ -38,6 +38,11 @@ export async function readDatabaseRows(table: string, page: number): Promise<{ r
 
 export async function flushLocalDatabase(): Promise<void> {
   devOnly();
+  await wipeLocalData();
+}
+
+/** Every local row. Used by Delete Account (cloud sync must be off first). */
+export async function wipeLocalData(): Promise<void> {
   await waitForSync();
   const db = await getDatabase();
   await writeTransaction(db, async () => {

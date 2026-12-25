@@ -13,11 +13,12 @@ import { migration003 } from '@/data/db/migrations/003_milli_units';
 import { migration004 } from '@/data/db/migrations/004_safe_writes';
 import { migration005 } from '@/data/db/migrations/005_sync';
 import { migration006 } from '@/data/db/migrations/006_google_accounts';
+import { migration007 } from '@/data/db/migrations/007_profile_events';
 import type { Migration, MigrationDb } from '@/data/db/migrations/types';
 
 export type { Migration, MigrationDb } from '@/data/db/migrations/types';
 
-export const MIGRATIONS: readonly Migration[] = [migration002, migration003, migration004, migration005, migration006];
+export const MIGRATIONS: readonly Migration[] = [migration002, migration003, migration004, migration005, migration006, migration007];
 
 export type MigrateOptions = {
   /** Copies the database before an upgrade. Not called for a fresh install or when nothing to do. */

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useProfile } from '@/features/profile/useProfile';
+import Avatar from '@/shared/ui/Avatar';
 import PrimaryButton from '@/shared/ui/PrimaryButton';
 import { fontSizes, fontWeights, fonts, makeStyles, radii, spacing } from '@/shared/theme';
 
@@ -18,7 +20,7 @@ export default function ShopSetupScreen() {
   const session = useSessionActions();
   const styles = useStyles();
   const [shopName, setShopName] = useState('');
-  const [city, setCity] = useState('');
+  const { profile } = useProfile();
   const language = DEFAULT_LANGUAGE;
   const billFooter = '';
   const [errors, setErrors] = useState<ShopFormErrors>({});
@@ -46,7 +48,6 @@ export default function ShopSetupScreen() {
     try {
       await session.createShop({
         name: shopName,
-        city,
         language,
         billFooter,
       });
@@ -79,6 +80,16 @@ export default function ShopSetupScreen() {
             <Text style={styles.heading}>Set up your shop</Text>
           </View>
 
+          {profile ? (
+            <View style={styles.account}>
+              <Avatar uri={profile.photoUrl} name={profile.fullName} size={48} />
+              <View style={styles.accountText}>
+                <Text style={styles.zubaanLabel}>{profile.fullName}</Text>
+                <Text style={styles.zubaanHelper}>{profile.email}</Text>
+              </View>
+            </View>
+          ) : null}
+
           <FormInput
             label="Shop name *"
             placeholder="Enter your shop name"
@@ -95,14 +106,9 @@ export default function ShopSetupScreen() {
             error={errors.shopName}
           />
 
-          <FormInput
-            label="City (optional)"
-            placeholder="Enter your city"
-            value={city}
-            onChangeText={setCity}
-            autoCapitalize="words"
-            autoCorrect={false}
-          />
+          <Text style={styles.zubaanHelper}>
+            Security ke liye dukaan ki location phone se khud li jayegi. Ijazat maange to Allow karein.
+          </Text>
 
           <View style={styles.zubaanBlock}>
             <Text style={styles.zubaanLabel}>Voice Assistant</Text>
@@ -148,6 +154,8 @@ const useStyles = makeStyles((colors, shadows) => ({
     fontWeight: fontWeights.bold,
     lineHeight: 35,
   },
+  account: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  accountText: { flex: 1 },
   zubaanBlock: { gap: 10 },
   zubaanLabel: {
     color: colors.textSecondary,

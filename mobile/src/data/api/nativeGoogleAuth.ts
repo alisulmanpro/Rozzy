@@ -1,8 +1,9 @@
 import Constants, { AppOwnership } from 'expo-constants';
+import { CryptoDigestAlgorithm, digestStringAsync, randomUUID } from 'expo-crypto';
 import { Platform } from 'react-native';
 
 import { getGoogleWebClientId } from '@/data/api/googleConfig';
-import { verifyGoogleAccount } from '@/data/api/googleAuth';
+import { signInWithIdToken } from '@/data/api/account';
 
 let configured = false;
 
@@ -21,12 +22,13 @@ export async function signInWithGoogle() {
     isCancelledResponse,
   } = await import('react-native-nitro-google-signin');
 
-  if (!configured) {
-    GoogleOneTapSignIn.configure({
-      webClientId: getGoogleWebClientId(),
-    });
-    configured = true;
-  }
+  // Google puts the hash into the ID token, Supabase gets the raw value and compares them
+  const nonce = randomUUID();
+  GoogleOneTapSignIn.configure({
+    webClientId: getGoogleWebClientId(),
+    nonce: await digestStringAsync(CryptoDigestAlgorithm.SHA256, nonce),
+  });
+  configured = true;
 
   await GoogleOneTapSignIn.checkPlayServices();
 
@@ -40,7 +42,7 @@ export async function signInWithGoogle() {
     throw new Error('Google authentication could not be completed.');
   }
 
-  return verifyGoogleAccount(response.data.idToken);
+  return signInWithIdToken(response.data.idToken, nonce);
 }
 
 export async function signOutGoogle(): Promise<void> {
