@@ -42,8 +42,14 @@ export function isWakePhrase(text: string): boolean {
     'hello rozzy',
     'hello rozy',
     'hello rosy',
+    'hey rozzy',
+    'hey rozy',
+    'hey rosy',
+    'hi rozzy',
     'ہیلو روزی',
     'ہیلو روزیّ',
+    'ہے روزی',
+    'ہائے روزی',
   ].includes(normalize(text));
 }
 
@@ -82,6 +88,29 @@ function isStartAgreement(text: string): boolean {
 export function isPaymentConfirmation(text: string): boolean {
   return isYesReply(text) &&
     !['ji', 'جی'].includes(normalize(text));
+}
+
+/** "total batao": the shopkeeper asks what the bill is so far. */
+export function isTotalQuestion(text: string): boolean {
+  return [
+    'total',
+    'total batao',
+    'total kitna',
+    'total kitna hua',
+    'total kitna hai',
+    'kitne hue',
+    'kitne hue hain',
+    'ab tak kitna',
+    'ab tak kitna hua',
+    'کل',
+    'ٹوٹل',
+    'ٹوٹل بتاؤ',
+    'ٹوٹل کتنا',
+    'ٹوٹل کتنا ہوا',
+    'کتنے ہوئے',
+    'اب تک کتنا',
+    'اب تک کتنا ہوا',
+  ].includes(normalize(text));
 }
 
 export function isNoReply(text: string): boolean {
@@ -140,6 +169,7 @@ export const voicePrompts = {
   more: 'اور کچھ add کرنا ہے، یا bill بنا دوں؟',
   moreShort: 'اور؟',
   removed: 'ٹھیک ہے، ہٹا دیا۔',
+  totalSoFar: (totalPaisa: number) => `اب تک کل ${paisaToUrdu(totalPaisa)}۔`,
   nothingToRemove: 'ہٹانے کے لیے کچھ نہیں ہے۔',
   cancelled: 'ٹھیک ہے، بل محفوظ نہیں کیا گیا۔',
   retry: 'Sorry، دوبارہ بتائیں۔',
@@ -199,6 +229,17 @@ export function handleVoiceReply(
     case 'collectingItems':
     case 'awaitingMore':
       if (isRemoveLast(text)) return removeLastLine(state);
+
+      if (isTotalQuestion(text)) {
+        return {
+          state,
+          action: 'speak',
+          message:
+            state.items.length === 0
+              ? voicePrompts.items
+              : voicePrompts.totalSoFar(state.totalPaisa),
+        };
+      }
 
       if (isFinishOrder(text) || isNoReply(text)) {
         if (state.items.length === 0) {
