@@ -30,6 +30,18 @@
   Google Urdu pack (`getSupportedLocales().installedLocales`). Without the pack it keeps the online recognizer. A "no" is
   checked again after 60 s. Still to verify on real phones in airplane mode.
 
+## Phase 2: screen-off listening ("Dukaan shuru")
+- `features/voice/shiftService.ts` starts a Notifee foreground service of type `microphone` when voice turns on
+  (the app must be on screen at that moment, an Android rule) and stops it when voice turns off. While it runs,
+  `useAutomaticVoice` keeps listening when the screen goes off.
+- `plugins/withNotifeeMicrophone.js` adds `android:foregroundServiceType="microphone"` to Notifee's service
+  (checked with `expo prebuild`: the merged manifest has it). Permissions: `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS`.
+- Needs a new native build (`@notifee/react-native` is a native module); it does nothing in Expo Go.
+- **Not yet verified on a phone:** that the Google recognizer keeps hearing with the screen off, and battery use.
+- Voice commands now: "total batao", "galat"/"hata do", "bas" (finish), "Hello Rozzy" / "Hey Rozzy" (wake).
+  Mic-check decision logic is in `domain/voice/micCheck.ts` (screen not built yet).
+- Still to do: a real wake word engine (free option: sherpa-onnx keyword spotting) and the mic-check screen.
+
 ## Known limit: speech recognition offline
 The parser only reads text. The phone's speech-to-text itself may need internet: some Android phones do not have the
 `ur-PK` offline language pack. Check on the phone: Settings → Google → Speech → Offline speech recognition → download
