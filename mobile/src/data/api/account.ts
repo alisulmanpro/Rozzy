@@ -7,8 +7,8 @@ const BUCKET = 'rozzy-files';
 const PHOTO_URL_SECONDS = 60 * 60;
 
 /** `account_id` is Google's stable id, the same one the phone already links its shop to. */
-export async function signInWithIdToken(idToken: string) {
-  const { data, error } = await getSupabase().auth.signInWithIdToken({ provider: 'google', token: idToken });
+export async function signInWithIdToken(idToken: string, nonce: string) {
+  const { data, error } = await getSupabase().auth.signInWithIdToken({ provider: 'google', token: idToken, nonce });
   if (error || !data.user) throw new Error(error?.message ?? 'Google authentication could not be completed.');
   const meta = data.user.user_metadata ?? {};
   const accountId = String(meta.sub ?? meta.provider_id ?? data.user.id);

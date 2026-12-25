@@ -54,7 +54,7 @@ beforeEach(() => {
 });
 
 it('signs in with the Google token and keeps the Google id as account id', async () => {
-  expect(await signInWithIdToken('token')).toEqual({ account_id: 'google-1', email: 'a@b.c', name: 'Ali' });
+  expect(await signInWithIdToken('token', 'nonce')).toEqual({ account_id: 'google-1', email: 'a@b.c', name: 'Ali' });
 });
 
 it('reads the profile and prefers the uploaded photo over the Google one', async () => {
