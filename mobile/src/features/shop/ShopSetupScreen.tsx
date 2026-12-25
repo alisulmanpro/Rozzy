@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useProfile } from '@/features/profile/useProfile';
@@ -67,7 +67,7 @@ export default function ShopSetupScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <ScrollView
           style={styles.flex}
@@ -127,7 +127,6 @@ export default function ShopSetupScreen() {
             label="Get Started"
             loading={isSaving}
             onPress={handleShuruKarein}
-            style={styles.cta}
           />
         </ScrollView>
       </KeyboardAvoidingView>
@@ -179,5 +178,4 @@ const useStyles = makeStyles((colors, shadows) => ({
     lineHeight: 19,
     textAlign: 'center',
   },
-  cta: { marginTop: 'auto' },
 }));
