@@ -18,10 +18,10 @@ export default function ProfileScreen() {
   const router = useRouter();
   const styles = useStyles();
   const { colors } = useTheme();
-  const { account, device } = useServices();
+  const { device } = useServices();
   const session = useSessionActions();
   const shop = useSessionStore((s) => s.shop);
-  const { profile, error, reload } = useProfile();
+  const { profile, reload } = useProfile();
   // null = not edited yet, so the field follows what was loaded
   const [fullName, setFullName] = useState<string | null>(null);
   const [shopName, setShopName] = useState<string | null>(null);
@@ -48,7 +48,7 @@ export default function ProfileScreen() {
     run('photo', 'Photo save nahi hui', async () => {
       const photo = await device.pickPhoto();
       if (!photo) return;
-      await account.updatePhoto(photo);
+      await session.updateProfile({ photo });
       await reload();
     });
 
@@ -56,8 +56,10 @@ export default function ProfileScreen() {
     run('save', 'Save nahi hua', async () => {
       if (!name.trim() && nameChanged) throw new Error('Full name likhein.');
       if (!nameOfShop.trim()) throw new Error('Shop name likhein.');
-      if (nameChanged) await account.updateFullName(name);
-      if (shopChanged) await session.updateShopName(nameOfShop);
+      await session.updateProfile({
+        fullName: nameChanged ? name : undefined,
+        shopName: shopChanged ? nameOfShop : undefined,
+      });
       await reload();
       setFullName(null);
       setShopName(null);
@@ -95,10 +97,9 @@ export default function ProfileScreen() {
             {profile?.email ? <Text style={styles.caption}>{profile.email}</Text> : null}
           </View>
 
-          {error ? (
+          {profile?.pending ? (
             <Card>
-              <Text style={styles.caption}>{error}</Text>
-              <Button label="Dobara try karein" variant="secondary" onPress={() => void reload()} />
+              <Text style={styles.caption}>Phone mein save hai. Internet aate hi cloud par chala jayega.</Text>
             </Card>
           ) : null}
 

@@ -14,22 +14,29 @@ const shop = { id: 's1', name: 'Ali Store', city: null, language: 'Roman Urdu', 
 const services = () => {
   const account = {
     getProfile: jest.fn(async () => ({ email: 'a@b.c', fullName: 'Ali', photoUrl: null })),
-    updateFullName: jest.fn(async () => undefined),
-    updatePhoto: jest.fn(async () => undefined),
     getShop: jest.fn(async () => ({ id: 's1', name: 'Ali Store', address: null })),
     saveShop: jest.fn(async () => undefined),
     signOut: jest.fn(async () => undefined),
     delete: jest.fn(async () => undefined),
   };
+  const profile = {
+    get: jest.fn(async () => ({ email: 'a@b.c', fullName: 'Ali', photoUrl: null, pending: 1 })),
+    cache: jest.fn(async () => undefined),
+    save: jest.fn(async () => undefined),
+    flush: jest.fn(async () => undefined),
+    pause: jest.fn(async () => () => {}),
+    subscribe: jest.fn(() => () => {}),
+  };
   const device = {
     pickPhoto: jest.fn(async () => ({ uri: 'file:///a.jpg', mimeType: 'image/jpeg' })),
+    removeSavedPhotos: jest.fn(),
     detectLocation: jest.fn(async () => ({ latitude: 1, longitude: 2, accuracyM: 3, address: null, city: 'Narowal' })),
   };
-  const shops = { updateName: jest.fn(async () => undefined), create: jest.fn(async () => shop), startGoogleSession: jest.fn(async () => null), endSession: jest.fn(async () => undefined) };
+  const shops = { create: jest.fn(async () => shop), startGoogleSession: jest.fn(async () => null), endSession: jest.fn(async () => undefined) };
   const auth = { getSession: jest.fn(async () => 'google-1'), clearSession: jest.fn(async () => undefined), signOutGoogle: jest.fn(async () => undefined) };
   const cloud = { status: jest.fn(async () => ({ enabled: false })) };
   const database = { wipe: jest.fn(async () => undefined) };
-  return { account, device, shops, auth, cloud, database };
+  return { account, profile, device, shops, auth, cloud, database };
 };
 
 /** Presses the confirming button of every Alert that offers one. */
@@ -41,18 +48,28 @@ const confirmAlerts = () =>
 beforeEach(() => useSessionStore.getState().setSession('google-1', shop));
 afterEach(() => jest.restoreAllMocks());
 
-it('updates full name, shop name and photo', async () => {
+it('saves changes through the phone and says they are waiting', async () => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   const fake = services();
   await render(withServices(fakeServices(fake), <ProfileScreen />));
   await waitFor(() => expect(screen.getByLabelText('Full name').props.value).toBe('Ali'));
+  expect(screen.getByText(/Internet aate hi/)).toBeTruthy();
   await userEvent.type(screen.getByLabelText('Full name'), ' Sulman');
   await userEvent.type(screen.getByLabelText('Shop name'), ' 2');
   await userEvent.press(screen.getByRole('button', { name: 'Save' }));
-  await waitFor(() => expect(fake.shops.updateName).toHaveBeenCalledWith('s1', 'Ali Store 2'));
-  expect(fake.account.updateFullName).toHaveBeenCalledWith('Ali Sulman');
+  await waitFor(() =>
+    expect(fake.profile.save).toHaveBeenCalledWith('google-1', [
+      { type: 'profile.name', payload: { fullName: 'Ali Sulman' } },
+      { type: 'shop.name', payload: { shopId: 's1', name: 'Ali Store 2' } },
+    ]),
+  );
+  expect(useSessionStore.getState().shop?.name).toBe('Ali Store 2');
   await userEvent.press(screen.getByRole('button', { name: 'Photo badlein' }));
-  await waitFor(() => expect(fake.account.updatePhoto).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(fake.profile.save).toHaveBeenLastCalledWith('google-1', [
+      { type: 'profile.photo', payload: { uri: 'file:///a.jpg', mimeType: 'image/jpeg' } },
+    ]),
+  );
 });
 
 it('logs out after confirmation and keeps the phone data', async () => {

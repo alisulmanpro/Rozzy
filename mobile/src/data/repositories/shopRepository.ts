@@ -316,18 +316,3 @@ export async function updateShopLanguage(
   ));
   clearActiveShopCache();
 }
-
-export async function updateShopName(shopId: string, name: string): Promise<void> {
-  if (!name.trim()) {
-    throw new Error('Shop name is required.');
-  }
-  clearActiveShopCache();
-  const db = await getDatabase();
-  await enqueueWrite(() => db.runAsync(
-    `UPDATE shops SET name = ?, updated_at = ? WHERE id = ?`,
-    name.trim(),
-    new Date().toISOString(),
-    shopId,
-  ));
-  clearActiveShopCache();
-}

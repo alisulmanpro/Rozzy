@@ -9,7 +9,7 @@ const PAGE_SIZE = 50;
 const DELETE_ORDER = [
   'bill_payments', 'stock_movements', 'bill_items', 'customer_ledger', 'cart_drafts',
   'bills', 'customers', 'products', 'app_settings', 'device_settings', 'google_accounts', 'shops',
-  'sync_outbox', 'sync_applying', 'sync_meta', 'sync_config',
+  'app_events', 'account_profile', 'sync_outbox', 'sync_applying', 'sync_meta', 'sync_config',
 ];
 
 function devOnly() {

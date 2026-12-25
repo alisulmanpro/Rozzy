@@ -18,12 +18,14 @@ import type {
   Shop,
   UpdateProductInput,
 } from '@/domain/records';
-import type { AccountProfile, CloudShop, ShopLocation } from '@/domain/account';
+import type { AccountProfile, CloudShop, LocalProfile, ProfileEvent, ShopLocation } from '@/domain/account';
 
 import * as accountApi from './api/account';
 import * as api from './api/client';
 import { detectLocation } from './device/location';
-import { pickPhoto } from './device/photo';
+import { pickPhoto, removeSavedPhotos } from './device/photo';
+import * as profileEvents from './events/profileEvents';
+import * as profileRepo from './repositories/profileRepository';
 import { signInWithGoogle, signOutGoogle } from './api/nativeGoogleAuth';
 import {
   saveGoogleSession,
@@ -75,7 +77,6 @@ export interface ShopService {
   startSession(): Promise<Shop | null>;
   startGoogleSession(accountId: string): Promise<Shop | null>;
   endSession(): Promise<void>;
-  updateName(shopId: string, name: string): Promise<void>;
   updateLanguage(shopId: string, language: string): Promise<void>;
 }
 
@@ -135,11 +136,24 @@ export interface AccountService {
   delete(): Promise<void>;
 }
 
+/** The profile on this phone, and the events that carry its changes to the cloud. */
+export interface ProfileService {
+  get(accountId: string): Promise<LocalProfile>;
+  cache(accountId: string, profile: AccountProfile): Promise<void>;
+  save(accountId: string, changes: ProfileEvent[]): Promise<void>;
+  flush(): Promise<void>;
+  /** Stops sending; returns the function that starts it again. */
+  pause(): Promise<() => void>;
+  subscribe(listener: () => void): () => void;
+}
+
 export type AppServices = {
+  profile: ProfileService;
   account: AccountService;
   device: {
     detectLocation(): Promise<ShopLocation>;
     pickPhoto(): Promise<{ uri: string; mimeType: string } | null>;
+    removeSavedPhotos(): void;
   };
   auth: {
     signInWithGoogle: typeof signInWithGoogle;
@@ -201,7 +215,15 @@ export function createAppServices(
       saveShop: accountApi.saveCloudShop,
       delete: accountApi.deleteAccount,
     },
-    device: { detectLocation, pickPhoto },
+    device: { detectLocation, pickPhoto, removeSavedPhotos },
+    profile: {
+      get: profileRepo.getLocalProfile,
+      cache: profileRepo.cacheProfile,
+      save: reporting(profileRepo.saveProfileChanges, onChange, ['shop']),
+      flush: profileEvents.flushProfileEvents,
+      pause: profileEvents.pauseProfileEvents,
+      subscribe: profileEvents.subscribeProfileEvents,
+    },
     auth: {
       signInWithGoogle,
       signOutGoogle,
@@ -238,7 +260,6 @@ export function createAppServices(
       startGoogleSession: reporting(shopRepo.startGoogleSession, onChange, ['shop']),
       endSession: reporting(shopRepo.endSession, onChange, ['shop', 'products', 'customers', 'bills']),
       updateLanguage: reporting(shopRepo.updateShopLanguage, onChange, ['shop']),
-      updateName: reporting(shopRepo.updateShopName, onChange, ['shop']),
     },
     cartDraft: {
       save: cartDraftRepo.saveCartDraft,

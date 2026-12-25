@@ -165,7 +165,7 @@ describe('database schema, migration and negative stock', () => {
 
     const newVersion = rawDb.prepare('PRAGMA user_version;').get() as { user_version: number };
     expect(newVersion.user_version).toBe(DATABASE_VERSION);
-    expect(newVersion.user_version).toBe(6);
+    expect(newVersion.user_version).toBe(7);
 
     // Foreign key enforcement is back ON after migration
     const fkStatus = rawDb.prepare('PRAGMA foreign_keys;').get() as { foreign_keys: number };

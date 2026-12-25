@@ -1,3 +1,4 @@
+import { useEventSync } from '@/shared/hooks/useEventSync';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, AppState, Text, View } from 'react-native';
 
@@ -107,6 +108,7 @@ function AppShell() {
   const hasShop = hasAccount && !!shop;
 
   useMonitoring();
+  useEventSync();
   const styles = useStyles();
   const { colors, scheme } = useTheme();
   const { database } = useServices();

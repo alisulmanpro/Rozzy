@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 
 import { CHUNK, sessionStorage } from '@/data/api/sessionStorage';
 import { detectLocation } from '@/data/device/location';
-import { pickPhoto } from '@/data/device/photo';
+import { pickPhoto, removeSavedPhotos } from '@/data/device/photo';
 
 jest.mock('expo-location', () => ({
   Accuracy: { Balanced: 3 },
@@ -12,6 +12,22 @@ jest.mock('expo-location', () => ({
   getCurrentPositionAsync: jest.fn(),
   reverseGeocodeAsync: jest.fn(),
 }));
+const mockDeleted: string[] = [];
+jest.mock('expo-file-system', () => {
+  class File {
+    uri: string;
+    name: string;
+    constructor(...parts: unknown[]) {
+      this.name = String(parts[parts.length - 1]);
+      this.uri = parts.length > 1 ? `file:///docs/${this.name}` : this.name;
+    }
+    async copy() {}
+    delete() {
+      mockDeleted.push(this.name);
+    }
+  }
+  return { File, Paths: { document: { list: () => [new File('x', 'profile-1.jpg'), new File('x', 'rozzy.db')] } } };
+});
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
@@ -54,5 +70,7 @@ it('returns the chosen photo, or nothing when cancelled', async () => {
   const launch = ImagePicker.launchImageLibraryAsync as jest.Mock;
   launch.mockResolvedValueOnce({ canceled: true, assets: null }).mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///a.jpg' }] });
   expect(await pickPhoto()).toBeNull();
-  expect(await pickPhoto()).toEqual({ uri: 'file:///a.jpg', mimeType: 'image/jpeg' });
+  expect(await pickPhoto()).toEqual({ uri: expect.stringMatching(/^file:\/\/\/docs\/profile-\d+\.jpg$/), mimeType: 'image/jpeg' });
+  removeSavedPhotos();
+  expect(mockDeleted).toEqual(['profile-1.jpg']);
 });

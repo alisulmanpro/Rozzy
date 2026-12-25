@@ -3,11 +3,12 @@ import { useMemo } from 'react';
 import { useServices } from '@/data/ServicesProvider';
 import type { CreateShopInput, Shop } from '@/domain/records';
 
+import type { ProfileEvent } from '@/domain/account';
 import { stopCartDraftSync } from './cartDraftSync';
 import { useSessionStore } from './sessionStore';
 
 export function useSessionActions() {
-  const { shops, auth, account: cloudAccount, device, cloud, database } = useServices();
+  const { shops, auth, account: cloudAccount, device, cloud, database, profile } = useServices();
 
   return useMemo(() => {
     const setSession = (accountId: string | null, shop: Shop | null) =>
@@ -41,6 +42,11 @@ export function useSessionActions() {
         await auth.clearSession();
 
         try {
+          // keep name and email on the phone, so the profile opens without internet
+          await profile
+            .cache(account.account_id, { email: account.email, fullName: account.name ?? '', photoUrl: null })
+            .catch(() => {});
+
           let shop = await shops.startGoogleSession(
             account.account_id,
           );
@@ -94,24 +100,38 @@ export function useSessionActions() {
         return shop;
       },
 
-      async updateShopName(name: string): Promise<void> {
+      /** Saved on the phone at once; the events reach the cloud now or when the phone is online again. */
+      async updateProfile(changes: { fullName?: string; shopName?: string; photo?: { uri: string; mimeType: string } }): Promise<void> {
         const { shop, accountId, setShop } = useSessionStore.getState();
         if (!shop || !accountId) throw new Error('Shop not found.');
-        const saved = await cloudAccount.getShop();
-        await cloudAccount.saveShop({ id: saved?.id ?? shop.id, name });
-        await shops.updateName(shop.id, name);
-        setShop({ ...shop, name: name.trim() });
+        const events: ProfileEvent[] = [];
+        const fullName = changes.fullName?.trim();
+        const shopName = changes.shopName?.trim();
+        if (fullName) events.push({ type: 'profile.name', payload: { fullName } });
+        if (shopName) events.push({ type: 'shop.name', payload: { shopId: shop.id, name: shopName } });
+        if (changes.photo) events.push({ type: 'profile.photo', payload: changes.photo });
+        await profile.save(accountId, events);
+        if (shopName) setShop({ ...shop, name: shopName });
+        void profile.flush().catch(() => {});
       },
 
       async deleteAccount(): Promise<void> {
         const status = await cloud.status();
         if (status.enabled) await cloud.disable(true);
-        await cloudAccount.delete();
+        const resume = await profile.pause();
+        try {
+          await cloudAccount.delete();
+        } catch (error) {
+          resume();
+          throw error;
+        }
 
         await stopCartDraftSync();
         setSession(null, null);
         await auth.clearSession();
         await database.wipe();
+        device.removeSavedPhotos();
+        resume();
         await auth.signOutGoogle().catch(() => {});
         setSession(null, null);
       },
@@ -136,5 +156,5 @@ export function useSessionActions() {
         }
       },
     };
-  }, [shops, auth, cloudAccount, device, cloud, database]);
+  }, [shops, auth, cloudAccount, device, cloud, database, profile]);
 }

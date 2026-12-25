@@ -1,28 +1,41 @@
-/** Loads the signed-in account's profile; `error` is set when it cannot be reached (e.g. offline). */
+/**
+ * The profile from the phone (instant, works offline). The cloud copy is fetched behind it;
+ * if that fails nothing is lost, the phone's copy stays on screen.
+ */
 import { useCallback, useEffect, useState } from 'react';
 
 import { useServices } from '@/data/ServicesProvider';
-import type { AccountProfile } from '@/domain/account';
+import type { LocalProfile } from '@/domain/account';
+import { useSessionStore } from '@/state/sessionStore';
 
 export function useProfile() {
-  const { account } = useServices();
-  const [profile, setProfile] = useState<AccountProfile | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { account, profile: local } = useServices();
+  const accountId = useSessionStore((s) => s.accountId);
+  const [profile, setProfile] = useState<LocalProfile | null>(null);
 
   const reload = useCallback(async () => {
-    try {
-      setProfile(await account.getProfile());
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Profile load nahi ho saki.');
-    }
-  }, [account]);
+    if (accountId) setProfile(await local.get(accountId));
+  }, [accountId, local]);
 
   useEffect(() => {
-    // the state is set after the request answers, not during the effect
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void reload();
-  }, [reload]);
+    if (!accountId) return undefined;
+    let active = true;
+    const show = async () => {
+      const value = await local.get(accountId);
+      if (active) setProfile(value);
+    };
+    const refresh = async () => {
+      await show();
+      await local.cache(accountId, await account.getProfile());
+      await show();
+    };
+    void refresh().catch(() => {});
+    const unsubscribe = local.subscribe(() => void show().catch(() => {}));
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [accountId, account, local]);
 
-  return { profile, error, reload };
+  return { profile, reload };
 }
