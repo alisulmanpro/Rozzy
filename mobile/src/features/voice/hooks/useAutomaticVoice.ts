@@ -8,6 +8,7 @@ import { useServices } from '@/data/ServicesProvider';
 import { useSessionStore } from '@/state/sessionStore';
 
 import type { ListeningStatus } from '../automaticListening';
+import { isShiftRunning, startShift, stopShift } from '../shiftService';
 import type { BillRecord } from '@/domain/records';
 import {
   initialConversation,
@@ -41,6 +42,25 @@ export function useAutomaticVoice(enabled: boolean) {
     shopId: string;
   } | null>(null);
 
+  // "Dukaan shuru": while voice is on, a microphone foreground service keeps listening with the screen off
+  const [shiftOn, setShiftOn] = useState(false);
+  const wantShift = Boolean(enabled && focused && accountId && shopId);
+
+  useEffect(() => {
+    if (!wantShift) return;
+    let cancelled = false;
+    void startShift().then((ok) => {
+      if (ok && !cancelled) setShiftOn(true);
+    });
+    return () => {
+      cancelled = true;
+      setShiftOn(false);
+      void stopShift();
+    };
+  }, [wantShift]);
+
+  const awake = foreground || shiftOn;
+
   useEffect(() => {
     const subscription = AppState.addEventListener(
       'change',
@@ -54,7 +74,7 @@ export function useAutomaticVoice(enabled: boolean) {
     if (
       !enabled ||
       !focused ||
-      !foreground ||
+      !awake ||
       !accountId ||
       !shopId
     ) {
@@ -74,7 +94,7 @@ export function useAutomaticVoice(enabled: boolean) {
 
       return (
         !cancelled &&
-        AppState.currentState === 'active' &&
+        (AppState.currentState === 'active' || isShiftRunning()) &&
         session.checked &&
         session.accountId === accountId &&
         session.shop?.id === shopId
@@ -165,14 +185,14 @@ export function useAutomaticVoice(enabled: boolean) {
   }, [
     enabled,
     focused,
-    foreground,
+    awake,
     accountId,
     shopId,
     services,
   ]);
 
   const running = Boolean(
-    enabled && focused && foreground && accountId && shopId,
+    enabled && focused && awake && accountId && shopId,
   );
 
   return {

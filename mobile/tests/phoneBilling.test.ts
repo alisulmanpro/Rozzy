@@ -105,3 +105,62 @@ describe('read-back and "galat"', () => {
     expect(undone.state.phase).toBe('awaitingMore');
   });
 });
+
+import { isTotalQuestion, isWakePhrase } from '@/domain/voice/automaticConversation';
+import { AUDIO_SOURCES, MIC_CHECK_SENTENCE, levelHint, pickBestSource, sentenceScore } from '@/domain/voice/micCheck';
+
+describe('Phase 2 voice commands', () => {
+  test('"Hey Rozzy" wakes the app like "Hello Rozzy"', () => {
+    expect(isWakePhrase('Hey Rozzy')).toBe(true);
+    expect(isWakePhrase('ہے روزی')).toBe(true);
+    expect(isWakePhrase('hey bhai')).toBe(false);
+  });
+
+  test('"total batao" reads the total so far and keeps the bill', () => {
+    const a = acceptParsedItems(collecting(), parseOnPhone('do kilo ata assi rupay kilo').items);
+    expect(isTotalQuestion('Total batao')).toBe(true);
+    const res = handleVoiceReply(a.state, 'total batao');
+    expect(res.action).toBe('speak');
+    expect(res.message).toContain('ایک سو ساٹھ روپے');
+    expect(res.state).toBe(a.state);
+  });
+
+  test('"total" on an empty bill asks for items', () => {
+    const res = handleVoiceReply(collecting(), 'ٹوٹل بتاؤ');
+    expect(res.action).toBe('speak');
+    expect(res.state.items).toHaveLength(0);
+  });
+});
+
+describe('mic check', () => {
+  test('level hints', () => {
+    expect(levelHint(0.05)).toEqual({ ok: false, message: 'thora qareeb aayein' });
+    expect(levelHint(0.99).ok).toBe(false);
+    expect(levelHint(0.5)).toEqual({ ok: true, message: 'awaaz theek hai' });
+  });
+
+  test('sentence score counts expected words heard in order', () => {
+    expect(sentenceScore(MIC_CHECK_SENTENCE)).toBe(1);
+    expect(sentenceScore('do kilo ata')).toBeCloseTo(3 / 7);
+    expect(sentenceScore('hello')).toBe(0);
+    expect(sentenceScore('x', '')).toBe(0);
+  });
+
+  test('best source wins; ties go to the louder one; nothing heard gives null', () => {
+    const [a, b, c] = AUDIO_SOURCES;
+    expect(
+      pickBestSource([
+        { source: a, heard: 'do kilo ata', level: 0.4 },
+        { source: b, heard: MIC_CHECK_SENTENCE, level: 0.3 },
+        { source: c, heard: '', level: 0.9 },
+      ]),
+    ).toBe(b);
+    expect(
+      pickBestSource([
+        { source: a, heard: MIC_CHECK_SENTENCE, level: 0.3 },
+        { source: b, heard: MIC_CHECK_SENTENCE, level: 0.6 },
+      ]),
+    ).toBe(b);
+    expect(pickBestSource([{ source: a, heard: '', level: 0.5 }])).toBeNull();
+  });
+});
