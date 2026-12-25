@@ -44,6 +44,7 @@ Different app ids, so all three can be installed on the same phone. Check what a
 
 **(Ali) one-time setup, about 1 hour:**
 1. Expo account: `eas build:configure` is already done (projectId in `app.json`). Create an access token (expo.dev > Account > Access tokens) and add it as the repo secret `EXPO_TOKEN`.
+1a. GitHub: for OTA updates add the variable `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (Settings > Environments > staging and production > Variables), same public value as `mobile/eas.json`.
 2. Play Console: create the app, upload the first build by hand once (Google requires it), then create a **service account key** and add it with `eas credentials` (Google Service Account Keys) so `eas submit` works.
 3. GitHub: Settings > Environments: create `staging` and `production`; on `production` add yourself as **required reviewer**.
 4. Branch protection on `main` (also still open from Task 1): require the CI checks and a pull request.

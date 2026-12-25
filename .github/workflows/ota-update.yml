@@ -32,7 +32,10 @@ jobs:
       # the update must be built with the same environment values as the store build of that channel
       EXPO_PUBLIC_APP_ENV: ${{ inputs.channel }}
       EXPO_PUBLIC_API_URL: ${{ inputs.channel == 'production' && 'https://api.rozzy.example' || 'https://staging-api.rozzy.example' }}
+      # public ID (not a secret): set it as a variable of the staging and production environments, same value as eas.json
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
     steps:
+      - run: test -n "$EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID" || { echo "::error::Add the EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID variable to this environment (docs/RELEASE.md)"; exit 1; }
       - run: test -n "$EXPO_TOKEN" || { echo "::error::Add the EXPO_TOKEN secret first (docs/RELEASE.md)"; exit 1; }
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
