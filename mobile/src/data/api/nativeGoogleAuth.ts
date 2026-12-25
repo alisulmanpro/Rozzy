@@ -1,7 +1,7 @@
 import Constants, { AppOwnership } from 'expo-constants';
 import { Platform } from 'react-native';
 
-import { GOOGLE_WEB_CLIENT_ID } from '@/data/api/googleConfig';
+import { getGoogleWebClientId } from '@/data/api/googleConfig';
 import { verifyGoogleAccount } from '@/data/api/googleAuth';
 
 let configured = false;
@@ -23,7 +23,7 @@ export async function signInWithGoogle() {
 
   if (!configured) {
     GoogleOneTapSignIn.configure({
-      webClientId: GOOGLE_WEB_CLIENT_ID,
+      webClientId: getGoogleWebClientId(),
     });
     configured = true;
   }
@@ -56,7 +56,7 @@ export async function signOutGoogle(): Promise<void> {
 
   if (!configured) {
     GoogleOneTapSignIn.configure({
-      webClientId: GOOGLE_WEB_CLIENT_ID,
+      webClientId: getGoogleWebClientId(),
     });
     configured = true;
   }
