@@ -51,15 +51,20 @@ export default function Button({
   );
 }
 
-const useStyles = makeStyles((colors) => ({
+const useStyles = makeStyles((colors, shadows) => ({
   base: {
     minHeight: sizes.buttonHeight,
-    borderRadius: radii.md,
+    borderRadius: radii.xxl,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 18,
   },
-  primary: { backgroundColor: colors.violet },
+  primary: {
+    backgroundColor: colors.violet,
+    ...shadows.buttonGlow,
+    borderWidth: 1,
+    borderColor: colors.magenta,
+  },
   secondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderInput },
   danger: { backgroundColor: colors.coralDestructive },
   ghost: { backgroundColor: 'transparent', minHeight: sizes.touchTarget },

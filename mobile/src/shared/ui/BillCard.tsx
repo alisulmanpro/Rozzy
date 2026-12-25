@@ -54,10 +54,10 @@ export default function BillCard({ bill, showDate = false }: BillCardProps) {
       ? 'Paid'
       : bill.payment_status === 'partial'
         ? 'Partial'
-        : 'Udhaar'
+        : 'Unpaid'
     : bill.payment === 'cash'
       ? 'Paid'
-      : 'Udhaar';
+      : 'Unpaid';
   const isPaid = databaseBill
     ? bill.payment_status === 'paid'
     : bill.payment === 'cash';
@@ -116,7 +116,8 @@ const useStyles = makeStyles((colors, shadows) => ({
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderColor: colors.borderCard,
-    borderRadius: radii.lg,
+    borderRadius: radii.xxl,
+    ...shadows.card,
     borderWidth: 1,
     flexDirection: 'row',
     gap: spacing.md,

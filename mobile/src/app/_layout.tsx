@@ -18,6 +18,7 @@ import { ServicesProvider, useServices } from '@/data/ServicesProvider';
 import { loadFlags, refreshFlags } from '@/data/featureFlags';
 import { reportCrash, startCrashReporting } from '@/data/telemetry/crashReporter';
 import { ErrorBoundary, OfflineBanner } from '@/shared/ui';
+import { useSessionStore } from '@/state/sessionStore';
 import { fonts, makeStyles, ThemeProvider, useTheme } from '@/shared/theme';
 
 // B19: keep the native splash up until fonts and the database are ready (no fixed 2.5 s wait)
@@ -98,6 +99,13 @@ function useMonitoring() {
 }
 
 function AppShell() {
+  const checked = useSessionStore((s) => s.checked);
+  const accountId = useSessionStore((s) => s.accountId);
+  const shop = useSessionStore((s) => s.shop);
+
+  const hasAccount = checked && !!accountId;
+  const hasShop = hasAccount && !!shop;
+
   useMonitoring();
   const styles = useStyles();
   const { colors, scheme } = useTheme();
@@ -170,16 +178,28 @@ function AppShell() {
       <OfflineBanner />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="index" />
-        <Stack.Screen name="shop-setup" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="bill" options={{ presentation: 'card' }} />
-        <Stack.Screen name="bill-done" options={{ presentation: 'card' }} />
-        <Stack.Screen name="item-edit" options={{ presentation: 'transparentModal' }} />
-        <Stack.Screen name="voice" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="add-product" options={{ presentation: 'card' }} />
-        <Stack.Screen name="customers" />
-        <Stack.Screen name="dev/gallery" />
-        <Stack.Screen name="dev/database" />
+
+        <Stack.Protected guard={checked && !hasAccount}>
+          <Stack.Screen name="login" />
+        </Stack.Protected>
+
+        <Stack.Protected guard={hasAccount && !hasShop}>
+          <Stack.Screen name="shop-setup" />
+        </Stack.Protected>
+
+        <Stack.Protected guard={hasShop}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="bill" options={{ presentation: 'card' }} />
+          <Stack.Screen name="bill-done" options={{ presentation: 'card' }} />
+          <Stack.Screen name="item-edit" options={{ presentation: 'transparentModal' }} />
+          <Stack.Screen name="voice" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="add-product" options={{ presentation: 'card' }} />
+          <Stack.Screen name="add-customer" />
+          <Stack.Screen name="customers/index" />
+          <Stack.Screen name="customers/[id]" />
+          <Stack.Screen name="dev/gallery" />
+          <Stack.Screen name="dev/database" />
+        </Stack.Protected>
       </Stack>
     </>
   );

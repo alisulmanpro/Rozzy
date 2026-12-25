@@ -8,7 +8,7 @@ const PAGE_SIZE = 50;
 // Children before parents: keep SQLite foreign-key enforcement enabled.
 const DELETE_ORDER = [
   'bill_payments', 'stock_movements', 'bill_items', 'customer_ledger', 'cart_drafts',
-  'bills', 'customers', 'products', 'app_settings', 'device_settings', 'shops',
+  'bills', 'customers', 'products', 'app_settings', 'device_settings', 'google_accounts', 'shops',
   'sync_outbox', 'sync_applying', 'sync_meta', 'sync_config',
 ];
 

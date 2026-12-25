@@ -7,3 +7,6 @@ pytest
 sqlalchemy
 alembic
 psycopg[binary]   # PostgreSQL driver (production)
+
+google-auth==2.63.7
+requests==2.34.2

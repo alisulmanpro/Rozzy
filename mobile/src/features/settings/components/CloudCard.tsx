@@ -36,13 +36,13 @@ export default function CloudCard() {
   };
 
   const turnOff = () =>
-    Alert.alert('Cloud backup band karein?', 'Aap ke phone ka data wahin rahega.', [
+    Alert.alert('Disable cloud backup?', 'Your local data will remain on this device.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Sirf is phone par band', onPress: () => void run('off', () => cloud.disable(false), 'Cloud backup band ho gaya.') },
+      { text: 'Disable on this device', onPress: () => void run('off', () => cloud.disable(false), 'Cloud backup disabled.') },
       {
-        text: 'Cloud se bhi mita dein',
+        text: 'Delete cloud data',
         style: 'destructive',
-        onPress: () => void run('off', () => cloud.disable(true), 'Cloud se aap ka data mita diya gaya.'),
+        onPress: () => void run('off', () => cloud.disable(true), 'Cloud data deleted.'),
       },
     ]);
 
@@ -52,26 +52,26 @@ export default function CloudCard() {
       {!status?.enabled ? (
         <>
           <Text style={styles.body}>
-            Phone kho jaye to bhi bills aur udhaar mehfooz. Doosre phone par bhi isi dukaan ka kaam chal sakta hai.
+            Back up your bills and access your shop on another device.
           </Text>
-          <Button label="Cloud backup chalayein" loading={busy === 'on'} onPress={() => void run('on', cloud.enable, 'Cloud backup chal gaya.')} />
-          <TextField label="Doosre phone ka code" value={joinCode} onChangeText={setJoinCode} autoCapitalize="none" autoCorrect={false}
-            hint="Pehle phone par Settings > Cloud backup > Code dikhayein" />
-          <Button label="Is dukaan se judein" variant="secondary" loading={busy === 'join'} disabled={!joinCode.trim()}
-            onPress={() => void run('join', () => cloud.join(joinCode), 'Dukaan jud gayi.')} />
+          <Button label="Enable Cloud Backup" loading={busy === 'on'} onPress={() => void run('on', cloud.enable, 'Cloud backup enabled.')} />
+          <TextField label="Device linking code" value={joinCode} onChangeText={setJoinCode} autoCapitalize="none" autoCorrect={false}
+            hint="Find the linking code in Backup & Sync on your other device." />
+          <Button label="Link Device" variant="secondary" loading={busy === 'join'} disabled={!joinCode.trim()}
+            onPress={() => void run('join', () => cloud.join(joinCode), 'Device linked.')} />
         </>
       ) : (
         <>
           <Text style={styles.body}>
-            {status.pending > 0 ? `${status.pending} badlaw bhejna baqi hain. ` : 'Sab kuch bhej diya gaya hai. '}
-            {status.lastSync ? `Aakhri sync: ${new Date(status.lastSync).toLocaleString()}` : 'Abhi sync nahi hua.'}
+            {status.pending > 0 ? `${status.pending} changes pending. ` : 'All changes synced. '}
+            {status.lastSync ? `Last sync: ${new Date(status.lastSync).toLocaleString()}` : 'Not synced yet.'}
           </Text>
-          <Button label="Abhi sync karein" loading={busy === 'sync'} onPress={() => void run('sync', cloud.syncNow, 'Sync ho gaya.')} />
-          <Button label={showCode ? 'Code chhupayein' : 'Code dikhayein (doosra phone jodne ke liye)'} variant="secondary" onPress={() => setShowCode((v) => !v)} />
+          <Button label="Sync Now" loading={busy === 'sync'} onPress={() => void run('sync', cloud.syncNow, 'Sync complete.')} />
+          <Button label={showCode ? 'Hide Code' : 'Show Linking Code'} variant="secondary" onPress={() => setShowCode((v) => !v)} />
           {showCode && status.code ? (
-            <Text selectable style={styles.code} accessibilityLabel="Dukaan ka code">{status.code}</Text>
+            <Text selectable style={styles.code} accessibilityLabel="Shop linking code">{status.code}</Text>
           ) : null}
-          <Button label="Cloud backup band karein" variant="secondary" onPress={turnOff} />
+          <Button label="Disable Cloud Backup" variant="secondary" onPress={turnOff} />
         </>
       )}
       {note ? <Text style={styles.note} accessibilityLiveRegion="polite">{note}</Text> : null}
