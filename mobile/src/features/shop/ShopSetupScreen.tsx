@@ -1,16 +1,13 @@
 import { useState } from 'react';
-import { router } from 'expo-router';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import PrimaryButton from '@/shared/ui/PrimaryButton';
-import SegmentedControl from '@/shared/ui/SegmentedControl';
 import { fontSizes, fontWeights, fonts, makeStyles, radii, spacing } from '@/shared/theme';
 
 import FormInput from './components/FormInput';
 import { useSessionActions } from '@/state/useSessionActions';
 
-const LANGUAGES = ['Roman Urdu', 'Punjabi'];
 const DEFAULT_LANGUAGE = 'Roman Urdu';
 
 type ShopFormErrors = {
@@ -22,8 +19,8 @@ export default function ShopSetupScreen() {
   const styles = useStyles();
   const [shopName, setShopName] = useState('');
   const [city, setCity] = useState('');
-  const [language, setLanguage] = useState(DEFAULT_LANGUAGE);
-  const [billFooter, setBillFooter] = useState('');
+  const language = DEFAULT_LANGUAGE;
+  const billFooter = '';
   const [errors, setErrors] = useState<ShopFormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -34,7 +31,7 @@ export default function ShopSetupScreen() {
     const nextErrors: ShopFormErrors = {};
 
     if (!shopName.trim()) {
-      nextErrors.shopName = 'Dukaan ka naam zaroori hai.';
+      nextErrors.shopName = 'Shop name is required.';
     }
 
     setErrors(nextErrors);
@@ -54,12 +51,11 @@ export default function ShopSetupScreen() {
         billFooter,
       });
 
-      router.replace('/home');
     } catch (error) {
       setSaveError(
         error instanceof Error
           ? error.message
-          : 'Dukaan save nahi ho saki. Dobara koshish karein.',
+          : 'Unable to save your shop. Please try again.',
       );
     } finally {
       setIsSaving(false);
@@ -78,14 +74,14 @@ export default function ShopSetupScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.header}>
-            <Text style={styles.eyebrow}>Step 1 of 1 · sirf pehli baar</Text>
+            <Text style={styles.eyebrow}>ONE-TIME SETUP</Text>
 
-            <Text style={styles.heading}>Apni dukaan ke baare mein bataein</Text>
+            <Text style={styles.heading}>Set up your shop</Text>
           </View>
 
           <FormInput
-            label="Dukaan ka naam"
-            placeholder="Apni dukaan ka naam"
+            label="Shop name *"
+            placeholder="Enter your shop name"
             value={shopName}
             onChangeText={(text) => {
               setShopName(text);
@@ -100,8 +96,8 @@ export default function ShopSetupScreen() {
           />
 
           <FormInput
-            label="Shehar"
-            placeholder="Apna shehar"
+            label="City (optional)"
+            placeholder="Enter your city"
             value={city}
             onChangeText={setCity}
             autoCapitalize="words"
@@ -109,28 +105,11 @@ export default function ShopSetupScreen() {
           />
 
           <View style={styles.zubaanBlock}>
-            <Text style={styles.zubaanLabel}>
-              Aap kis zubaan mein bolte hain?
-            </Text>
-
-            <SegmentedControl
-              options={LANGUAGES}
-              value={language}
-              onChange={setLanguage}
-            />
-
+            <Text style={styles.zubaanLabel}>Voice Assistant</Text>
             <Text style={styles.zubaanHelper}>
-              Dono zubaanen samajh aati hain. Ye sirf aap ki pehli pasand hai.
+              Urdu · Female voice
             </Text>
           </View>
-
-          <FormInput
-            label="Bill ke neeche likhna hai (optional)"
-            placeholder="Shukriya, phir tashreef laayein"
-            value={billFooter}
-            onChangeText={setBillFooter}
-            autoCorrect={false}
-          />
 
           {saveError ? (
             <View style={styles.notice}>
@@ -139,7 +118,7 @@ export default function ShopSetupScreen() {
           ) : null}
 
           <PrimaryButton
-            label="Shuru karein"
+            label="Get Started"
             loading={isSaving}
             onPress={handleShuruKarein}
             style={styles.cta}

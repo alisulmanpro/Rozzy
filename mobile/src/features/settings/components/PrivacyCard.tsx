@@ -34,28 +34,28 @@ export default function PrivacyCard() {
       <View style={styles.text}>
         <Text style={styles.title}>Anonymous usage data</Text>
         <Text style={styles.body}>
-          App kitni tez chali aur kahan atki, bas itna bhejte hain. Aap ke bill, naam, phone ya awaaz ka text kabhi nahi.
+          Share anonymous performance and crash diagnostics.
         </Text>
       </View>
       <Switch
         value={enabled}
         onValueChange={change}
-        accessibilityLabel="Anonymous usage data bhejna"
+        accessibilityLabel="Share anonymous usage data"
         trackColor={{ true: colors.violet, false: colors.borderInput }}
       />
     </Card>
     <Card style={styles.card}>
       <View style={styles.text}>
-        <Text style={styles.title}>Rozzy ko behtar banane mein madad</Text>
+        <Text style={styles.title}>Help Improve Rozzy</Text>
         <Text style={styles.body}>
-          Bill banne par aap ki boli hui line (naam aur phone number hata kar) bheji jaye taake Rozzy aap ki zubaan behtar samjhe.
-          Cloud backup chalu ho tab hi kaam karta hai. Default band hai.
+          Optionally share spoken billing text with names and phone numbers removed to improve recognition.
+          Requires cloud backup. Disabled by default.
         </Text>
       </View>
       <Switch
         value={training}
         onValueChange={changeTraining}
-        accessibilityLabel="Boli hui lines training ke liye bhejna"
+        accessibilityLabel="Share billing text for training"
         trackColor={{ true: colors.violet, false: colors.borderInput }}
       />
     </Card>

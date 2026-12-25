@@ -55,6 +55,7 @@ export function startCartDraftSync(drafts: CartDraftService, delayMs = DRAFT_SAV
     stop() {
       stopped = true;
       if (timer) clearTimeout(timer);
+      timer = null;
       unsubscribe();
     },
     flush() {
@@ -74,8 +75,14 @@ export function ensureCartDraftSync(drafts: CartDraftService): Promise<void> {
 }
 
 /** On logout: stop saving and start a fresh empty cart. The next shop loads its own draft. */
-export function stopCartDraftSync(): void {
-  running?.stop();
+export async function stopCartDraftSync(): Promise<void> {
+  const previous = running;
+  previous?.stop();
   running = null;
   useCartStore.getState().reset();
+
+  if (previous) {
+    await previous.ready;
+    await previous.flush();
+  }
 }

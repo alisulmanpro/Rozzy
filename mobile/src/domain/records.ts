@@ -95,6 +95,10 @@ export type CreateBillItemInput = {
 
 // from billRepository
 export type CreateBillInput = {
+  voiceSession?: {
+    accountId: string;
+    shopId: string;
+  };
   items: CreateBillItemInput[];
   customerId?: string | null;
   discountPaisa?: Paisa;

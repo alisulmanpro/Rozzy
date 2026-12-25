@@ -8,7 +8,13 @@ export type { Shop, CreateShopInput } from '@/domain/records';
 const ACTIVE_SHOP_SETTING = 'active_shop_id';
 const SESSION_SETTING = 'session_active';
 
-export async function createShop(input: CreateShopInput): Promise<Shop> {
+export async function createShop(
+  input: CreateShopInput,
+  googleAccountId?: string,
+): Promise<Shop> {
+  if (googleAccountId !== undefined && !googleAccountId.trim()) {
+    throw new Error('Invalid Google account.');
+  }
   clearActiveShopCache();
   const name = input.name.trim();
 
@@ -33,6 +39,17 @@ export async function createShop(input: CreateShopInput): Promise<Shop> {
       now,
       now,
     );
+
+    if (googleAccountId !== undefined) {
+      await db.runAsync(
+        `INSERT INTO google_accounts (
+          account_id, shop_id, created_at
+        ) VALUES (?, ?, ?)`,
+        googleAccountId,
+        id,
+        now,
+      );
+    }
 
     await db.runAsync(
       `INSERT OR REPLACE INTO device_settings (
@@ -208,6 +225,56 @@ export async function startSession(): Promise<Shop | null> {
     await writeSession(true);
   }
 
+  return shop;
+}
+
+export async function startGoogleSession(
+  accountId: string,
+): Promise<Shop | null> {
+  if (!accountId.trim()) {
+    throw new Error('Invalid Google account.');
+  }
+
+  clearActiveShopCache();
+  const db = await getDatabase();
+
+  const shop = await writeTransaction(db, async () => {
+    const ownedShop = await db.getFirstAsync<Shop>(
+      `SELECT s.* FROM shops s
+       INNER JOIN google_accounts a ON a.shop_id = s.id
+       WHERE a.account_id = ?`,
+      accountId,
+    );
+
+    const now = new Date().toISOString();
+
+    if (!ownedShop) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO device_settings
+         (setting_key, setting_value, updated_at)
+         VALUES (?, '0', ?)`,
+        SESSION_SETTING,
+        now,
+      );
+
+      return null;
+    }
+
+    await db.runAsync(
+      `INSERT OR REPLACE INTO device_settings
+       (setting_key, setting_value, updated_at)
+       VALUES (?, ?, ?), (?, '1', ?)`,
+      ACTIVE_SHOP_SETTING,
+      ownedShop.id,
+      now,
+      SESSION_SETTING,
+      now,
+    );
+
+    return ownedShop;
+  });
+
+  clearActiveShopCache();
   return shop;
 }
 

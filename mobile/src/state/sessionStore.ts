@@ -8,6 +8,8 @@ import type { Shop } from '@/domain/records';
 
 type SessionStore = {
   shop: Shop | null;
+  accountId: string | null;
+  setSession(accountId: string | null, shop: Shop | null): void;
   /** false until the first read at start is done. */
   checked: boolean;
   setShop(shop: Shop | null): void;
@@ -15,6 +17,12 @@ type SessionStore = {
 
 export const useSessionStore = create<SessionStore>()((set) => ({
   shop: null,
+  accountId: null,
+  setSession: (accountId, shop) => set({
+    accountId,
+    shop: accountId ? shop : null,
+    checked: true,
+  }),
   checked: false,
   setShop: (shop) => set({ shop, checked: true }),
 }));

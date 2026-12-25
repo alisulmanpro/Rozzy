@@ -23,7 +23,9 @@ export default function VoiceTestingPanel({
   const fetchVoices = async (): Promise<Voice[]> => {
     const availableVoices = await Speech.getAvailableVoicesAsync();
 
-    return [...availableVoices].sort((a, b) => {
+    return availableVoices
+      .filter((voice) => /^ur(?:[-_]|$)/i.test(voice.language))
+      .sort((a, b) => {
       const aPreferred = /^(ur|hi)(-|$)/i.test(a.language);
       const bPreferred = /^(ur|hi)(-|$)/i.test(b.language);
 
@@ -70,7 +72,7 @@ export default function VoiceTestingPanel({
     setError('');
 
     Speech.speak(
-      'Assalam o alaikum. Ji, main Rozzy hoon. Aap apni dukaan ka bill banane ke liye mujh se baat kar sakte hain.',
+      'السلام علیکم۔ جی بولیں، سن رہی ہوں۔ کیا نیا بل بنانا ہے؟ آپ کا بل بارہ سو ساٹھ روپے کا بن گیا ہے۔',
       {
         voice: voice.identifier,
         language: voice.language,

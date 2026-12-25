@@ -1,4 +1,4 @@
-import { INITIAL_SCHEMA_SQL } from '@/data/db/schema';
+import { INITIAL_SCHEMA_SQL, V6_SQL } from '@/data/db/schema';
 import { getDatabase } from '@/data/db/database';
 import { flushLocalDatabase, listDatabaseTables, readDatabaseRows } from '@/data/db/developerDatabase';
 import { createShop, getActiveShop } from '@/data/repositories/shopRepository';
@@ -33,6 +33,14 @@ test('flush clears related data and cached shop while preserving the schema', as
   expect((await readDatabaseRows('products', 0)).total).toBe(0);
   expect(await getActiveShop()).toBeNull();
   expect(await listDatabaseTables()).toContain('bills');
+});
+
+test('flush also clears Google account links from the voice billing login', async () => {
+  raw.exec(V6_SQL);
+  await createShop({ name: 'Ali Store' }, 'google-123');
+  await flushLocalDatabase();
+  expect((await readDatabaseRows('google_accounts', 0)).total).toBe(0);
+  expect((await readDatabaseRows('shops', 0)).total).toBe(0);
 });
 
 test('flush refuses to delete anything when cloud sync is enabled', async () => {

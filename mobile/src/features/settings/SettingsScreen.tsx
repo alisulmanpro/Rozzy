@@ -1,19 +1,18 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, Text, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
 
-import { Button, Card, Screen, SegmentedControl } from '@/shared/ui';
-import { fontSizes, fontWeights, fonts, makeStyles, radii, spacing, useTheme } from '@/shared/theme';
+import { Button, Card, Screen } from '@/shared/ui';
+import { fonts, makeStyles, spacing, useTheme } from '@/shared/theme';
 import { useServices } from '@/data/ServicesProvider';
 import { useSessionActions } from '@/state/useSessionActions';
 import type { Shop } from '@/domain/records';
 
-import DeveloperCard from './components/DeveloperCard';
 import CloudCard from './components/CloudCard';
 import PrivacyCard from './components/PrivacyCard';
-import ServerCard from './components/ServerCard';
 
-const logoSource = require('../../../assets/rozzy-logo.png');
+type Section = 'profile' | 'voice' | 'backup' | 'privacy' | 'terms' | 'support' | 'about';
 
 export default function SettingsScreen() {
   const services = useServices();
@@ -21,200 +20,269 @@ export default function SettingsScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const [shop, setShop] = useState<Shop | null>(null);
-  const [language, setLanguage] = useState('Roman Urdu');
-  const [isLoading, setIsLoading] = useState(true);
-
-  const loadSettings = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const activeShop = await services.shops.getActive();
-
-      if (activeShop) {
-        setShop(activeShop);
-        setLanguage(activeShop.language || 'Roman Urdu');
-      }
-    } catch (error) {
-      console.error('Settings load error:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [services]);
+  const [section, setSection] = useState<Section | null>(null);
 
   useFocusEffect(
     useCallback(() => {
-      void loadSettings();
-    }, [loadSettings]),
+      let active = true;
+      services.shops.getActive()
+        .then((value) => { if (active) setShop(value); })
+        .catch(() => {});
+      return () => { active = false; };
+    }, [services])
   );
-
-  const handleLanguageChange = async (newLang: string) => {
-    setLanguage(newLang);
-    if (shop) {
-      try {
-        await services.shops.updateLanguage(shop.id, newLang);
-      } catch (err) {
-        console.error('Language update error:', err);
-      }
-    }
-  };
 
   const handleLogout = () => {
     Alert.alert(
-      'Logout',
-      'Kya aap logout karna chahte hain? Dukaan ka sara data phone mein mehfooz rahega.',
+      'Sign Out',
+      'Your shop data will remain on this device.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Logout',
+          text: 'Sign Out',
           style: 'destructive',
           onPress: async () => {
             try {
               await session.logout();
-              router.replace('/login');
-            } catch (err) {
-              console.error('Logout error:', err);
-              router.replace('/login');
+            } catch {
+              Alert.alert('Unable to sign out', 'Please try again.');
             }
           },
         },
-      ],
+      ]
     );
   };
+
+  const titles: Record<Section, string> = {
+    profile: 'Shop Profile',
+    voice: 'Voice Assistant',
+    backup: 'Backup & Sync',
+    privacy: 'Privacy Policy',
+    terms: 'Terms & Conditions',
+    support: 'Help & Support',
+    about: 'About Rozzy',
+  };
+
+  const menu = (
+    key: Section,
+    icon: React.ComponentProps<typeof Ionicons>['name'],
+    subtitle: string
+  ) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={titles[key]}
+      onPress={() => setSection(key)}
+      style={styles.menuRow}
+    >
+      <View style={styles.iconBox}>
+        <Ionicons name={icon} size={23} color={colors.violet} />
+      </View>
+      <View style={styles.menuText}>
+        <Text style={styles.menuTitle}>{titles[key]}</Text>
+        <Text style={styles.caption}>{subtitle}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={19} color={colors.textCaption} />
+    </Pressable>
+  );
 
   return (
     <Screen edges={['top']}>
       <ScrollView
-        bounces={false}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>Settings</Text>
+        {section ? (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSection(null)}
+              style={styles.back}
+            >
+              <Ionicons name="arrow-back" size={24} color={colors.violet} />
+              <Text style={styles.backText}>Settings</Text>
+            </Pressable>
+            <Text style={styles.title}>{titles[section]}</Text>
 
-        {isLoading ? (
-          <Card style={styles.profileCard}>
-            <ActivityIndicator size="small" color={colors.violet} />
-            <Text style={styles.profileMeta}>Settings load ho rahi hain...</Text>
-          </Card>
+            {section === 'profile' && (
+              <Card>
+                <Text style={styles.menuTitle}>Shop Name</Text>
+                <Text style={styles.body}>{shop?.name || 'Not available'}</Text>
+                <Text style={styles.menuTitle}>City</Text>
+                <Text style={styles.body}>{shop?.city || 'Not specified'}</Text>
+              </Card>
+            )}
+
+            {section === 'voice' && (
+              <Card>
+                <Text style={styles.menuTitle}>Assistant Language</Text>
+                <Text style={styles.body}>Urdu</Text>
+                <Text style={styles.menuTitle}>Target Voice</Text>
+                <Text style={styles.body}>Female</Text>
+                <Text style={styles.menuTitle}>Wake Phrase</Text>
+                <Text style={styles.body}>Hello Rozzy</Text>
+                <Text style={styles.caption}>
+                  Automatic voice activation is under development.
+                </Text>
+              </Card>
+            )}
+
+            {section === 'backup' && <CloudCard />}
+
+            {section === 'privacy' && (
+              <>
+                <Card>
+                  <Text style={styles.menuTitle}>Your Data</Text>
+                  <Text style={styles.body}>
+                    Rozzy stores billing data locally. Optional cloud backup
+                    and data-sharing preferences can be managed here.
+                  </Text>
+                  <Text style={styles.caption}>
+                    Preliminary privacy notice. Full policy pending review.
+                  </Text>
+                </Card>
+                <PrivacyCard />
+              </>
+            )}
+
+            {section === 'terms' && (
+              <Card>
+                <Text style={styles.menuTitle}>Development Preview</Text>
+                <Text style={styles.body}>
+                  Review items, quantities and prices before confirming bills.
+                  Voice recognition may make mistakes.
+                </Text>
+                <Text style={styles.caption}>
+                  Full terms and conditions are pending approval.
+                </Text>
+              </Card>
+            )}
+
+            {section === 'support' && (
+              <Card>
+                <Text style={styles.menuTitle}>Getting Started</Text>
+                <Text style={styles.body}>
+                  Rozzy is being developed for hands-free billing.
+                  Previous bills are available in the Bills tab.
+                </Text>
+                <Text style={styles.menuTitle}>Voice Activation</Text>
+                <Text style={styles.body}>
+                  Native voice features require a compatible Android build.
+                </Text>
+                <Text style={styles.caption}>
+                  Official support contact will be added when available.
+                </Text>
+              </Card>
+            )}
+
+            {section === 'about' && (
+              <Card>
+                <Text style={styles.menuTitle}>ROZZY</Text>
+                <Text style={styles.body}>
+                  Your AI voice assistant for fast and hands-free billing.
+                </Text>
+                <Text style={styles.caption}>Version 0.1.0</Text>
+              </Card>
+            )}
+          </>
         ) : (
-          <Card style={styles.profileCard}>
-            <Image source={logoSource} style={styles.profileLogo} />
-            <View style={styles.profileDetails}>
-              <Text style={styles.profileName}>{shop?.name || 'Meri Dukaan'}</Text>
-              <Text style={styles.profileMeta}>
-                {shop?.city ? `${shop.city} · ` : ''}
-                {shop?.language || 'Roman Urdu'}
-                {shop?.bill_footer ? ` · "${shop.bill_footer}"` : ''}
-              </Text>
-            </View>
-          </Card>
+          <>
+            <Text style={styles.title}>Settings</Text>
+
+            <Card>
+              {menu('profile', 'person-outline', 'Your shop details')}
+            </Card>
+
+            <Text style={styles.sectionLabel}>Preferences</Text>
+            <Card>
+              {menu('voice', 'mic-outline', 'Urdu voice and activation')}
+              <View style={styles.divider} />
+              {menu('backup', 'cloud-outline', 'Manage your billing data')}
+            </Card>
+
+            <Text style={styles.sectionLabel}>Help & Legal</Text>
+            <Card>
+              {menu('privacy', 'shield-checkmark-outline', 'Data and privacy preferences')}
+              <View style={styles.divider} />
+              {menu('terms', 'document-text-outline', 'Usage terms')}
+              <View style={styles.divider} />
+              {menu('support', 'headset-outline', 'Find help with Rozzy')}
+              <View style={styles.divider} />
+              {menu('about', 'information-circle-outline', 'App information')}
+            </Card>
+
+
+            <Button label="Sign Out" variant="secondary" onPress={handleLogout} />
+            <Text style={styles.version}>ROZZY - Version 0.1.0</Text>
+          </>
         )}
-
-        <Card style={styles.settingsCard}>
-          <Text style={styles.cardLabel}>Zubaan</Text>
-          <SegmentedControl
-            options={['Roman Urdu', 'Punjabi']}
-            value={language}
-            onChange={(val) => void handleLanguageChange(val)}
-            height={46}
-          />
-        </Card>
-
-        <Card style={[styles.settingsCard, styles.rowCard]}>
-          <View style={styles.printerDetails}>
-            <Text style={styles.cardLabel}>Printer</Text>
-            <Text style={styles.printerName}>Thermal / Bluetooth Printer</Text>
-            <Text style={styles.printerStatus}>Offline ready (Phase 2)</Text>
-          </View>
-        </Card>
-
-        <CloudCard />
-
-        <PrivacyCard />
-
-        {services.server.editable ? <ServerCard /> : null}
-
-        <Card style={[styles.settingsCard, styles.rowCard]}>
-          <View style={styles.backupDetails}>
-            <Text style={styles.backupTitle}>Backup aur sync</Text>
-            <Text style={styles.backupMeta}>Local SQLite storage active</Text>
-          </View>
-          <Text style={styles.backupPill}>Offline first</Text>
-        </Card>
-
-        <Button label="Logout" variant="secondary" onPress={handleLogout} />
-
-        {__DEV__ ? <DeveloperCard /> : null}
-
-        <Text style={styles.version}>Rozzy v0.1.0 · Dukan ka smart saathi</Text>
       </ScrollView>
     </Screen>
   );
 }
 
-const useStyles = makeStyles((colors, shadows) => ({
-  content: { gap: 14, paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xxl },
-  title: { color: colors.ink, fontFamily: fonts.heading, fontSize: fontSizes.title, fontWeight: fontWeights.bold },
-  profileCard: {
-    alignItems: 'center',
-    borderRadius: radii.xl,
+const useStyles = makeStyles((colors) => ({
+  content: {
+    gap: 16,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xxl,
+  },
+  title: {
+    color: colors.ink,
+    fontFamily: fonts.heading,
+    fontSize: 30,
+    fontWeight: '700',
+  },
+  sectionLabel: {
+    color: colors.textCaption,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 4,
+  },
+  menuRow: {
     flexDirection: 'row',
-    gap: spacing.md,
-    paddingVertical: spacing.md + 2,
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
   },
-  profileLogo: { borderRadius: radii.sm, height: 48, width: 48 },
-  profileDetails: { flex: 1, gap: 2 },
-  profileName: {
-    color: colors.ink,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.bodyLarge,
-    fontWeight: fontWeights.semibold,
-  },
-  profileMeta: { color: colors.textCaption, fontFamily: fonts.body, fontSize: fontSizes.caption },
-  settingsCard: { borderRadius: radii.xl, gap: spacing.md + 2, padding: spacing.lg },
-  rowCard: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
-  cardLabel: {
-    color: colors.textCaption,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.caption,
-    fontWeight: fontWeights.semibold,
-  },
-  printerDetails: { flex: 1, gap: 3 },
-  printerName: {
-    color: colors.ink,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.bodyLarge,
-    fontWeight: fontWeights.semibold,
-  },
-
-  printerStatus: {
-    color: colors.textCaption,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.caption,
-    fontWeight: fontWeights.semibold,
-  },
-  backupDetails: { flex: 1, gap: 3 },
-  backupTitle: {
-    color: colors.ink,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.bodyLarge,
-    fontWeight: fontWeights.semibold,
-  },
-  backupMeta: { color: colors.textCaption, fontFamily: fonts.body, fontSize: fontSizes.caption },
-  backupPill: {
+  iconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
     backgroundColor: colors.violetTint,
-    borderRadius: radii.pill,
-    color: colors.violetDeep,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuText: { flex: 1, gap: 3 },
+  menuTitle: {
+    color: colors.ink,
+    fontFamily: fonts.body,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  caption: {
+    color: colors.textCaption,
     fontFamily: fonts.body,
     fontSize: 12,
-    fontWeight: fontWeights.semibold,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    lineHeight: 18,
   },
-
+  body: {
+    color: colors.textSecondary,
+    fontFamily: fonts.body,
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.divider,
+    marginVertical: 5,
+  },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  backText: { color: colors.violet, fontSize: 15 },
   version: {
     color: colors.textCaption,
-    fontFamily: fonts.body,
     fontSize: 12,
-    marginTop: spacing.xs,
     textAlign: 'center',
   },
 }));

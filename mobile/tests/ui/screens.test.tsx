@@ -1,11 +1,12 @@
 /** Task 19: UI tests with React Native Testing Library. Fake services, no database, no network. */
 import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { Alert, Text } from 'react-native';
 
 import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 import BillScreen from '@/features/billing/BillScreen';
 import LoginScreen from '@/features/authentication/LoginScreen';
 import ProductsScreen from '@/features/products/ProductsScreen';
+import { useSessionStore } from '@/state/sessionStore';
 import { emptyCart, useCartStore } from '@/state/cartStore';
 
 import { cheeni, fakeServices, withServices } from '../helpers/uiServices';
@@ -13,6 +14,11 @@ import { cheeni, fakeServices, withServices } from '../helpers/uiServices';
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
+  useRouter: () => ({
+    replace: (...a: unknown[]) => mockReplace(...a),
+    push: (...a: unknown[]) => mockPush(...a),
+    back: jest.fn(),
+  }),
   router: { replace: (...a: unknown[]) => mockReplace(...a), push: (...a: unknown[]) => mockPush(...a), back: jest.fn() },
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, []),
 }));
@@ -21,6 +27,7 @@ const noDrafts = { load: jest.fn(async () => null), save: jest.fn(async () => un
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useSessionStore.getState().setSession(null, null);
   useCartStore.setState({ ...emptyCart() });
 });
 
@@ -39,25 +46,78 @@ describe('ErrorBoundary', () => {
 });
 
 describe('LoginScreen', () => {
-  it('opens the shop on this phone and goes home', async () => {
-    const shops = { startSession: jest.fn(async () => ({ id: 's1', name: 'Test Store' })), getActive: jest.fn(async () => null) };
-    await render(withServices(fakeServices({ shops }), <LoginScreen />));
-    await userEvent.press(await screen.findByText('Dukaan kholein'));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each([
+    [null],
+    [{ id: 's1', name: 'Test Shop' }],
+  ])('establishes the correct protected session for shop %j', async (shop) => {
+    const auth = {
+      signInWithGoogle: jest.fn(async () => ({
+        verified: true as const,
+        account_id: 'google-test-account',
+        email: 'test@example.com',
+        name: 'Test User',
+      })),
+      saveSession: jest.fn(async () => undefined),
+      getSession: jest.fn(async () => null),
+      clearSession: jest.fn(async () => undefined),
+    };
+
+    const shops = {
+      endSession: jest.fn(async () => undefined),
+      startGoogleSession: jest.fn(async () => shop),
+    };
+
+    await render(
+      withServices(fakeServices({ auth, shops }), <LoginScreen />),
+    );
+
+    await userEvent.press(
+      screen.getByRole('button', { name: 'Continue with Google' }),
+    );
+
+    await waitFor(() => {
+      const session = useSessionStore.getState();
+
+      expect(session.checked).toBe(true);
+      expect(session.accountId).toBe('google-test-account');
+      expect(session.shop).toEqual(shop);
+    });
+
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    expect(auth.signInWithGoogle).toHaveBeenCalledTimes(1);
+    expect(shops.startGoogleSession).toHaveBeenCalledWith(
+      'google-test-account',
+    );
+    expect(auth.saveSession).toHaveBeenCalledWith(
+      'google-test-account',
+    );
   });
 
-  it('goes to shop setup when the phone has no shop yet', async () => {
-    const shops = { startSession: jest.fn(async () => null), getActive: jest.fn(async () => null) };
-    await render(withServices(fakeServices({ shops }), <LoginScreen />));
-    await userEvent.press(await screen.findByText('Dukaan kholein'));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/shop-setup'));
+  it('stays on login when Google sign-in is cancelled', async () => {
+    const auth = { signInWithGoogle: jest.fn(async () => null) };
+    await render(withServices(fakeServices({ auth }), <LoginScreen />));
+    await userEvent.press(screen.getByRole('button', { name: 'Continue with Google' }));
+    await waitFor(() => expect(auth.signInWithGoogle).toHaveBeenCalled());
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it('shows an error message when loading fails', async () => {
-    const shops = { startSession: jest.fn(async () => { throw new Error('db'); }), getActive: jest.fn(async () => null) };
-    await render(withServices(fakeServices({ shops }), <LoginScreen />));
-    await userEvent.press(await screen.findByText('Dukaan kholein'));
-    expect(await screen.findByRole('alert')).toBeTruthy();
+  it('shows an error when Google authentication fails', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const auth = {
+      signInWithGoogle: jest.fn(async () => {
+        throw new Error('Verification failed');
+      }),
+    };
+
+    await render(withServices(fakeServices({ auth }), <LoginScreen />));
+    await userEvent.press(screen.getByRole('button', { name: 'Continue with Google' }));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith(
+      'Google Sign-In',
+      'Verification failed',
+    ));
     expect(mockReplace).not.toHaveBeenCalled();
   });
 });

@@ -6,7 +6,7 @@
  *   const styles = useStyles();
  */
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { StyleSheet, useColorScheme } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { palettes, type ThemeColors } from './colors';
 
@@ -20,7 +20,7 @@ function makeShadows(colors: ThemeColors) {
     buttonGlow: {
       shadowColor: colors.violet,
       shadowOffset: { width: 0, height: 12 },
-      shadowOpacity: 0.3,
+      shadowOpacity: 0.22,
       shadowRadius: 12,
       elevation: 8,
     },
@@ -32,11 +32,11 @@ function makeShadows(colors: ThemeColors) {
       elevation: 10,
     },
     card: {
-      shadowColor: colors.shadow,
+      shadowColor: colors.violet,
       shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.08,
-      shadowRadius: 12,
-      elevation: 2,
+      shadowOpacity: 0.07,
+      shadowRadius: 18,
+      elevation: 3,
     },
   } as const;
 }
@@ -58,10 +58,9 @@ const themes = { light: buildTheme('light'), dark: buildTheme('dark') } as const
 
 const ThemeContext = createContext<Theme | null>(null);
 
-/** Follows the phone's light/dark setting. `scheme` forces one (tests, the components gallery). */
+/** Defaults to the Rozzy light theme. `scheme` forces one (tests, the components gallery). */
 export function ThemeProvider({ children, scheme }: { children: ReactNode; scheme?: ColorScheme }) {
-  const system = useColorScheme();
-  const active: ColorScheme = scheme ?? (system === 'dark' ? 'dark' : 'light');
+  const active: ColorScheme = scheme ?? 'light';
   return <ThemeContext.Provider value={themes[active]}>{children}</ThemeContext.Provider>;
 }
 

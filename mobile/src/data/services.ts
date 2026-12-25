@@ -20,6 +20,12 @@ import type {
 } from '@/domain/records';
 
 import * as api from './api/client';
+import { signInWithGoogle, signOutGoogle } from './api/nativeGoogleAuth';
+import {
+  saveGoogleSession,
+  getGoogleSession,
+  clearGoogleSession,
+} from './api/googleSession';
 import { getDatabase } from './db/database';
 import * as developerDatabase from './db/developerDatabase';
 import { cloud as cloudApi, sendTrainingSample, type CloudStatus } from './sync/cloud';
@@ -60,9 +66,10 @@ export interface CustomerService {
 }
 
 export interface ShopService {
-  create(input: CreateShopInput): Promise<Shop>;
+  create(input: CreateShopInput, accountId?: string): Promise<Shop>;
   getActive(): Promise<Shop | null>;
   startSession(): Promise<Shop | null>;
+  startGoogleSession(accountId: string): Promise<Shop | null>;
   endSession(): Promise<void>;
   updateLanguage(shopId: string, language: string): Promise<void>;
 }
@@ -112,6 +119,13 @@ export interface DatabaseService {
 }
 
 export type AppServices = {
+  auth: {
+    signInWithGoogle: typeof signInWithGoogle;
+    signOutGoogle: typeof signOutGoogle;
+    saveSession: typeof saveGoogleSession;
+    getSession: typeof getGoogleSession;
+    clearSession: typeof clearGoogleSession;
+  };
   database: DatabaseService;
   bills: BillService;
   products: ProductService;
@@ -156,6 +170,13 @@ export function createAppServices(
   });
 
   return {
+    auth: {
+      signInWithGoogle,
+      signOutGoogle,
+      saveSession: saveGoogleSession,
+      getSession: getGoogleSession,
+      clearSession: clearGoogleSession,
+    },
     database: { open: async () => void (await getDatabase()), listTables: developerDatabase.listDatabaseTables, readRows: developerDatabase.readDatabaseRows, flush: developerDatabase.flushLocalDatabase },
     bills: {
       create: reporting(billRepo.createBill, onChange, billWrite),
@@ -182,6 +203,7 @@ export function createAppServices(
       create: reporting(shopRepo.createShop, onChange, ['shop']),
       getActive: shopRepo.getActiveShop,
       startSession: reporting(shopRepo.startSession, onChange, ['shop']),
+      startGoogleSession: reporting(shopRepo.startGoogleSession, onChange, ['shop']),
       endSession: reporting(shopRepo.endSession, onChange, ['shop', 'products', 'customers', 'bills']),
       updateLanguage: reporting(shopRepo.updateShopLanguage, onChange, ['shop']),
     },

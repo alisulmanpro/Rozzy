@@ -1,7 +1,7 @@
 /** All bills, newest first, searchable. Task 8: reloads when bills change (no reload on every focus). */
 import { useCallback, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
-import { router } from 'expo-router';
+
 
 import { useServices } from '@/data/ServicesProvider';
 import { useSearchList } from '@/shared/hooks/useSearchList';
@@ -25,14 +25,12 @@ export default function BillsHistoryScreen() {
   ) : list.error ? (
     <ErrorState message={list.error} onRetry={list.reload} />
   ) : search.trim() ? (
-    <EmptyState icon="search-outline" title="Koi bill nahi mila" message="Search badal kar dobara dekhein." />
+    <EmptyState icon="search-outline" title="No matching bills" message="Try a different search." />
   ) : (
     <EmptyState
       icon="receipt-outline"
-      title="Abhi koi bill nahi hai"
-      message="Naya bill banane ke baad woh yahan nazar aayega."
-      actionLabel="Naya bill banayein"
-      onAction={() => router.push('/bill')}
+      title="No bills yet"
+      message="Your bills will appear here."
     />
   );
 
@@ -47,7 +45,7 @@ export default function BillsHistoryScreen() {
       <FlatList
         data={list.error ? [] : list.rows}
         keyExtractor={(b) => b.id}
-        ListHeaderComponent={<SearchBar placeholder="Bill number ya customer search karein" value={search} onChangeText={(t) => { setSearch(t); setPages(1); }} />}
+        ListHeaderComponent={<SearchBar placeholder="Search bills or customers" value={search} onChangeText={(t) => { setSearch(t); setPages(1); }} />}
         ListEmptyComponent={empty}
         contentContainerStyle={styles.list}
         renderItem={({ item }) => <BillCard bill={item} showDate />}
