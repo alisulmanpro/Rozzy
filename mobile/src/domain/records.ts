@@ -190,6 +190,8 @@ export type Shop = {
 
 // from shopRepository
 export type CreateShopInput = {
+  /** Set when restoring the account's shop from the cloud, so both sides keep the same id. */
+  id?: string;
   name: string;
   city?: string;
   language?: string;

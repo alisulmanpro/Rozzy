@@ -18,8 +18,12 @@ import type {
   Shop,
   UpdateProductInput,
 } from '@/domain/records';
+import type { AccountProfile, CloudShop, ShopLocation } from '@/domain/account';
 
+import * as accountApi from './api/account';
 import * as api from './api/client';
+import { detectLocation } from './device/location';
+import { pickPhoto } from './device/photo';
 import { signInWithGoogle, signOutGoogle } from './api/nativeGoogleAuth';
 import {
   saveGoogleSession,
@@ -71,6 +75,7 @@ export interface ShopService {
   startSession(): Promise<Shop | null>;
   startGoogleSession(accountId: string): Promise<Shop | null>;
   endSession(): Promise<void>;
+  updateName(shopId: string, name: string): Promise<void>;
   updateLanguage(shopId: string, language: string): Promise<void>;
 }
 
@@ -111,6 +116,8 @@ export interface ServerSettings {
 }
 
 export interface DatabaseService {
+  /** Removes everything on this phone (after the account is deleted). */
+  wipe(): Promise<void>;
   /** Opens the database and runs migrations. The app waits for this before the first screen. */
   open(): Promise<void>;
   listTables(): Promise<string[]>;
@@ -118,7 +125,22 @@ export interface DatabaseService {
   flush(): Promise<void>;
 }
 
+export interface AccountService {
+  signOut(): Promise<void>;
+  getProfile(): Promise<AccountProfile>;
+  updateFullName(fullName: string): Promise<void>;
+  updatePhoto(photo: { uri: string; mimeType: string }): Promise<void>;
+  getShop(): Promise<CloudShop | null>;
+  saveShop(shop: { id?: string; name: string; location?: ShopLocation }): Promise<void>;
+  delete(): Promise<void>;
+}
+
 export type AppServices = {
+  account: AccountService;
+  device: {
+    detectLocation(): Promise<ShopLocation>;
+    pickPhoto(): Promise<{ uri: string; mimeType: string } | null>;
+  };
   auth: {
     signInWithGoogle: typeof signInWithGoogle;
     signOutGoogle: typeof signOutGoogle;
@@ -170,6 +192,16 @@ export function createAppServices(
   });
 
   return {
+    account: {
+      signOut: accountApi.signOutAccount,
+      getProfile: accountApi.getProfile,
+      updateFullName: accountApi.updateFullName,
+      updatePhoto: accountApi.updatePhoto,
+      getShop: accountApi.getCloudShop,
+      saveShop: accountApi.saveCloudShop,
+      delete: accountApi.deleteAccount,
+    },
+    device: { detectLocation, pickPhoto },
     auth: {
       signInWithGoogle,
       signOutGoogle,
@@ -177,7 +209,7 @@ export function createAppServices(
       getSession: getGoogleSession,
       clearSession: clearGoogleSession,
     },
-    database: { open: async () => void (await getDatabase()), listTables: developerDatabase.listDatabaseTables, readRows: developerDatabase.readDatabaseRows, flush: developerDatabase.flushLocalDatabase },
+    database: { wipe: developerDatabase.wipeLocalData, open: async () => void (await getDatabase()), listTables: developerDatabase.listDatabaseTables, readRows: developerDatabase.readDatabaseRows, flush: developerDatabase.flushLocalDatabase },
     bills: {
       create: reporting(billRepo.createBill, onChange, billWrite),
       cancel: reporting(billRepo.cancelBill, onChange, billWrite),
@@ -206,6 +238,7 @@ export function createAppServices(
       startGoogleSession: reporting(shopRepo.startGoogleSession, onChange, ['shop']),
       endSession: reporting(shopRepo.endSession, onChange, ['shop', 'products', 'customers', 'bills']),
       updateLanguage: reporting(shopRepo.updateShopLanguage, onChange, ['shop']),
+      updateName: reporting(shopRepo.updateShopName, onChange, ['shop']),
     },
     cartDraft: {
       save: cartDraftRepo.saveCartDraft,

@@ -7,6 +7,8 @@
     "base": {
       "env": {
         "EXPO_PUBLIC_APP_ENV": "development",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://jenreakyzsbwgbdzwwwd.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_KEY": "sb_publishable_Z5eQTV6flkWtPxZrdq83Nw_5tjRFd31",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "79357623664-1hb693brufe3oip060tciunlfpmeh6om.apps.googleusercontent.com"
       }
     },

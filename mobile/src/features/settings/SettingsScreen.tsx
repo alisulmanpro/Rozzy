@@ -1,36 +1,23 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 
 import { Button, Card, Screen } from '@/shared/ui';
 import { fonts, makeStyles, spacing, useTheme } from '@/shared/theme';
-import { useServices } from '@/data/ServicesProvider';
 import { useSessionActions } from '@/state/useSessionActions';
-import type { Shop } from '@/domain/records';
 
 import CloudCard from './components/CloudCard';
 import PrivacyCard from './components/PrivacyCard';
 
-type Section = 'profile' | 'voice' | 'backup' | 'privacy' | 'terms' | 'support' | 'about';
+type Section = 'voice' | 'backup' | 'privacy' | 'terms' | 'support' | 'about';
 
 export default function SettingsScreen() {
-  const services = useServices();
+  const router = useRouter();
   const session = useSessionActions();
   const styles = useStyles();
   const { colors } = useTheme();
-  const [shop, setShop] = useState<Shop | null>(null);
   const [section, setSection] = useState<Section | null>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      services.shops.getActive()
-        .then((value) => { if (active) setShop(value); })
-        .catch(() => {});
-      return () => { active = false; };
-    }, [services])
-  );
 
   const handleLogout = () => {
     Alert.alert(
@@ -54,7 +41,6 @@ export default function SettingsScreen() {
   };
 
   const titles: Record<Section, string> = {
-    profile: 'Shop Profile',
     voice: 'Voice Assistant',
     backup: 'Backup & Sync',
     privacy: 'Privacy Policy',
@@ -67,18 +53,25 @@ export default function SettingsScreen() {
     key: Section,
     icon: React.ComponentProps<typeof Ionicons>['name'],
     subtitle: string
+  ) => row(icon, titles[key], subtitle, () => setSection(key));
+
+  const row = (
+    icon: React.ComponentProps<typeof Ionicons>['name'],
+    title: string,
+    subtitle: string,
+    onPress: () => void
   ) => (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={titles[key]}
-      onPress={() => setSection(key)}
+      accessibilityLabel={title}
+      onPress={onPress}
       style={styles.menuRow}
     >
       <View style={styles.iconBox}>
         <Ionicons name={icon} size={23} color={colors.violet} />
       </View>
       <View style={styles.menuText}>
-        <Text style={styles.menuTitle}>{titles[key]}</Text>
+        <Text style={styles.menuTitle}>{title}</Text>
         <Text style={styles.caption}>{subtitle}</Text>
       </View>
       <Ionicons name="chevron-forward" size={19} color={colors.textCaption} />
@@ -102,15 +95,6 @@ export default function SettingsScreen() {
               <Text style={styles.backText}>Settings</Text>
             </Pressable>
             <Text style={styles.title}>{titles[section]}</Text>
-
-            {section === 'profile' && (
-              <Card>
-                <Text style={styles.menuTitle}>Shop Name</Text>
-                <Text style={styles.body}>{shop?.name || 'Not available'}</Text>
-                <Text style={styles.menuTitle}>City</Text>
-                <Text style={styles.body}>{shop?.city || 'Not specified'}</Text>
-              </Card>
-            )}
 
             {section === 'voice' && (
               <Card>
@@ -189,7 +173,7 @@ export default function SettingsScreen() {
             <Text style={styles.title}>Settings</Text>
 
             <Card>
-              {menu('profile', 'person-outline', 'Your shop details')}
+              {row('person-outline', 'Profile', 'Naam, photo, dukaan, logout', () => router.push('/profile'))}
             </Card>
 
             <Text style={styles.sectionLabel}>Preferences</Text>

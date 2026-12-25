@@ -38,6 +38,11 @@ export async function readDatabaseRows(table: string, page: number): Promise<{ r
 
 export async function flushLocalDatabase(): Promise<void> {
   devOnly();
+  await wipeLocalData();
+}
+
+/** Every local row. Used by Delete Account (cloud sync must be off first). */
+export async function wipeLocalData(): Promise<void> {
   await waitForSync();
   const db = await getDatabase();
   await writeTransaction(db, async () => {

@@ -70,7 +70,7 @@ describe('LoginScreen', () => {
     };
 
     await render(
-      withServices(fakeServices({ auth, shops }), <LoginScreen />),
+      withServices(fakeServices({ auth, shops, account: { getShop: jest.fn(async () => null) } }), <LoginScreen />),
     );
 
     await userEvent.press(

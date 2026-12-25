@@ -193,6 +193,7 @@ function AppShell() {
           <Stack.Screen name="bill-done" options={{ presentation: 'card' }} />
           <Stack.Screen name="item-edit" options={{ presentation: 'transparentModal' }} />
           <Stack.Screen name="voice" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="profile" />
           <Stack.Screen name="add-product" options={{ presentation: 'card' }} />
           <Stack.Screen name="add-customer" />
           <Stack.Screen name="customers/index" />

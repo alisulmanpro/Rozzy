@@ -2,7 +2,7 @@ import Constants, { AppOwnership } from 'expo-constants';
 import { Platform } from 'react-native';
 
 import { getGoogleWebClientId } from '@/data/api/googleConfig';
-import { verifyGoogleAccount } from '@/data/api/googleAuth';
+import { signInWithIdToken } from '@/data/api/account';
 
 let configured = false;
 
@@ -40,7 +40,7 @@ export async function signInWithGoogle() {
     throw new Error('Google authentication could not be completed.');
   }
 
-  return verifyGoogleAccount(response.data.idToken);
+  return signInWithIdToken(response.data.idToken);
 }
 
 export async function signOutGoogle(): Promise<void> {

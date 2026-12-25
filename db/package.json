@@ -1,0 +1,13 @@
+{
+  "name": "rozzy-db",
+  "private": true,
+  "scripts": {
+    "validate": "prisma validate",
+    "status": "prisma migrate status",
+    "deploy": "prisma migrate deploy"
+  },
+  "devDependencies": {
+    "dotenv": "^17.4.2",
+    "prisma": "7.10.1"
+  }
+}

@@ -71,6 +71,12 @@
         }
       ],
       "expo-sqlite",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Rozzy uses your shop's location once, at registration, to keep your account secure."
+        }
+      ],
       "./plugins/withNotifeeMicrophone"
     ],
     "experiments": {
