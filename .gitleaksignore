@@ -1,0 +1,5 @@
+# Supabase publishable key (sb_publishable_...): made to ship inside the app, row level security protects the data.
+# It is not the service_role / secret key; those must never be committed.
+3bacc4b6fd5853fdc5e58ea62d301c6d28b88b40:mobile/eas.json:generic-api-key:11
+3bacc4b6fd5853fdc5e58ea62d301c6d28b88b40:.github/workflows/ota-update.yml:generic-api-key:37
+3bacc4b6fd5853fdc5e58ea62d301c6d28b88b40:mobile/.env.example:generic-api-key:7
