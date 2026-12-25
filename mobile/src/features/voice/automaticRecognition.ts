@@ -3,6 +3,51 @@ import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 const delay = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+const URDU = /^ur(?:[-_]|$)/i;
+const RECHECK_MS = 60_000;
+let onDeviceCache: { value: boolean; at: number } | null = null;
+
+async function installedUrdu(androidRecognitionServicePackage?: string): Promise<boolean> {
+  const { installedLocales } = await ExpoSpeechRecognitionModule.getSupportedLocales(
+    androidRecognitionServicePackage ? { androidRecognitionServicePackage } : {},
+  );
+  return installedLocales.some((locale) => URDU.test(locale));
+}
+
+/**
+ * Phase 1: use the phone's offline recognizer when Google's Urdu pack is installed, so a bill never
+ * waits for the internet. Without the pack we keep the online recognizer instead of failing.
+ * A "no" is checked again after a minute (the shopkeeper may download the pack meanwhile).
+ */
+export async function canRecognizeOnDevice(now: number = Date.now()): Promise<boolean> {
+  if (onDeviceCache && (onDeviceCache.value || now - onDeviceCache.at < RECHECK_MS)) {
+    return onDeviceCache.value;
+  }
+
+  let value = false;
+  try {
+    if (ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
+      value = await installedUrdu().catch(() => false);
+      if (!value) value = await installedUrdu('com.google.android.as').catch(() => false);
+    }
+  } catch {
+    value = false;
+  }
+
+  onDeviceCache = { value, at: now };
+  return value;
+}
+
+/** The last answer of canRecognizeOnDevice (false until it ran). For code that cannot await. */
+export function onDeviceKnown(): boolean {
+  return onDeviceCache?.value ?? false;
+}
+
+/** For tests. */
+export function resetOnDeviceCache(): void {
+  onDeviceCache = null;
+}
+
 export async function prepareAutomaticRecognition(): Promise<boolean> {
   const permission =
     await ExpoSpeechRecognitionModule.getPermissionsAsync();
@@ -46,6 +91,10 @@ export async function startAutomaticRecognition(
   if (!isActive()) return false;
 
   try {
+    const requiresOnDeviceRecognition = await canRecognizeOnDevice();
+
+    if (!isActive()) return false;
+
     const state =
       await ExpoSpeechRecognitionModule.getStateAsync();
 
@@ -55,6 +104,7 @@ export async function startAutomaticRecognition(
 
     ExpoSpeechRecognitionModule.start({
       lang: 'ur-PK',
+      requiresOnDeviceRecognition,
       interimResults: false,
       continuous: false,
       maxAlternatives: 1,
