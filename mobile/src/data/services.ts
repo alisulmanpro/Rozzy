@@ -31,7 +31,7 @@ import * as developerDatabase from './db/developerDatabase';
 import { cloud as cloudApi, sendTrainingSample, type CloudStatus } from './sync/cloud';
 import { createTelemetry, type Telemetry } from './telemetry/telemetry';
 import * as deviceSettings from './repositories/deviceSettings';
-import { fallbackParser, type SentenceParser } from './parsers/sentenceParser';
+import { phoneParser, type SentenceParser } from './parsers/sentenceParser';
 import * as billRepo from './repositories/billRepository';
 import * as cartDraftRepo from './repositories/cartDraftRepository';
 import * as catalogueRepo from './repositories/catalogueSeeder';
@@ -213,7 +213,7 @@ export function createAppServices(
       clear: cartDraftRepo.clearCartDraft,
     },
     dashboard: { summary: dashboardRepo.getDashboardSummary },
-    parser: fallbackParser,
+    parser: phoneParser,
     server: {
       defaultUrl: api.DEFAULT_API_URL,
       editable: !api.IS_PRODUCTION,

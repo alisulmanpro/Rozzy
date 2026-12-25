@@ -2,12 +2,14 @@
  * Strategy (Task 7, Task 14): how a sentence becomes items.
  *   serverParser   the FastAPI ML model (best), needs the network
  *   offlineParser  rule-based, on the phone, always asks the shopkeeper to check
- *   fallbackParser the app default: server first, the phone parser when the server cannot be reached
+ *   phoneParser    the app default (Phase 1): always the phone, never waits for the internet
+ *   fallbackParser server first, the phone parser when the server cannot be reached (kept for tools and tests)
  */
 import { parseSentence } from '@/data/api/client';
 import { ApiError } from '@/domain/apiError';
 import type { ParseResponse } from '@/domain/nlu';
 import { parseOffline } from '@/domain/offline';
+import { parseOnPhone } from '@/domain/offline/phone';
 
 export interface SentenceParser {
   readonly name: string;
@@ -26,6 +28,14 @@ export const offlineParser: SentenceParser = {
     const res = parseOffline(text);
     // every item is "check this" so nothing a rule guessed reaches the bill silently
     return { ...res, items: res.items.map((i) => ({ ...i, needs_review: true })) };
+  },
+};
+
+/** Phase 1: the app default. A bill line never waits for the network. */
+export const phoneParser: SentenceParser = {
+  name: 'phone',
+  async parse(text) {
+    return parseOnPhone(text);
   },
 };
 

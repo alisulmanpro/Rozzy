@@ -2,6 +2,7 @@ import { paisaToUrdu } from './urduMoney';
 import type { ParsedItem } from '@/domain/nlu';
 import { prepareDirectVoiceBill } from '@/domain/voice/directBilling';
 import type { CreateBillItemInput } from '@/domain/records';
+import { isRemoveLast, readBackLine } from './readBack';
 
 export type ConversationPhase =
   | 'standby'
@@ -15,6 +16,8 @@ export type AutomaticConversation = {
   phase: ConversationPhase;
   items: CreateBillItemInput[];
   totalPaisa: number;
+  /** What each spoken line added, newest last, so "galat" can take the last line back out. */
+  batches: { count: number; paisa: number }[];
 };
 
 export function initialConversation(): AutomaticConversation {
@@ -22,6 +25,7 @@ export function initialConversation(): AutomaticConversation {
     phase: 'standby',
     items: [],
     totalPaisa: 0,
+    batches: [],
   };
 }
 
@@ -134,6 +138,9 @@ export const voicePrompts = {
   wake: 'جی، سن رہی ہوں۔ New bill بنانا ہے؟',
   items: 'جی، items بتائیں۔',
   more: 'اور کچھ add کرنا ہے، یا bill بنا دوں؟',
+  moreShort: 'اور؟',
+  removed: 'ٹھیک ہے، ہٹا دیا۔',
+  nothingToRemove: 'ہٹانے کے لیے کچھ نہیں ہے۔',
   cancelled: 'ٹھیک ہے، بل محفوظ نہیں کیا گیا۔',
   retry: 'Sorry، دوبارہ بتائیں۔',
   confirm: (totalPaisa: number) =>
@@ -191,6 +198,8 @@ export function handleVoiceReply(
 
     case 'collectingItems':
     case 'awaitingMore':
+      if (isRemoveLast(text)) return removeLastLine(state);
+
       if (isFinishOrder(text) || isNoReply(text)) {
         if (state.items.length === 0) {
           return {
@@ -220,6 +229,8 @@ export function handleVoiceReply(
       return { state, action: 'parseItems' };
 
     case 'awaitingConfirmation':
+      if (isRemoveLast(text)) return removeLastLine(state);
+
       if (isPaymentConfirmation(text) && state.items.length > 0) {
         return {
           state: { ...state, phase: 'saving' },
@@ -246,6 +257,31 @@ export function handleVoiceReply(
     case 'saving':
       return { state, action: 'listen' };
   }
+}
+
+function removeLastLine(state: AutomaticConversation): ConversationTransition {
+  const last = state.batches[state.batches.length - 1];
+
+  if (!last || state.items.length < last.count) {
+    return {
+      state,
+      action: 'speak',
+      message: voicePrompts.nothingToRemove,
+    };
+  }
+
+  const items = state.items.slice(0, state.items.length - last.count);
+
+  return {
+    state: {
+      phase: items.length > 0 ? 'awaitingMore' : 'collectingItems',
+      items,
+      totalPaisa: state.totalPaisa - last.paisa,
+      batches: state.batches.slice(0, -1),
+    },
+    action: 'speak',
+    message: voicePrompts.removed,
+  };
 }
 
 export function acceptParsedItems(
@@ -285,8 +321,12 @@ export function acceptParsedItems(
       phase: 'awaitingMore',
       items: [...state.items, ...result.items],
       totalPaisa,
+      batches: [
+        ...state.batches,
+        { count: result.items.length, paisa: result.totalPaisa },
+      ],
     },
     action: 'speak',
-    message: voicePrompts.more,
+    message: `${readBackLine(result.items, result.totalPaisa)}۔ ${voicePrompts.moreShort}`,
   };
 }

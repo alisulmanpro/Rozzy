@@ -10,6 +10,8 @@ import { describeRecognitionError } from '@/domain/voice/voiceErrors';
 import type { VoiceEvent } from '@/domain/voice/voiceMachine';
 import { pickRecognitionLanguage } from '@/domain/voice/voiceSession';
 
+import { canRecognizeOnDevice, onDeviceKnown } from '../automaticRecognition';
+
 export function useRecognition(dispatch: Dispatch<VoiceEvent>, onSentence: (sentence: string) => void) {
   const [session] = useState(
     () =>
@@ -18,6 +20,7 @@ export function useRecognition(dispatch: Dispatch<VoiceEvent>, onSentence: (sent
           start: (lang) =>
             ExpoSpeechRecognitionModule.start({
               lang,
+              requiresOnDeviceRecognition: lang.startsWith('ur') && onDeviceKnown(),
               interimResults: true,
               continuous: true,
               maxAlternatives: 1,
@@ -83,6 +86,8 @@ export function useRecognition(dispatch: Dispatch<VoiceEvent>, onSentence: (sent
     if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
       return describeRecognitionError('service-not-allowed', 'ur-PK').message ?? 'Is phone par awaaz pehchanna mumkin nahi.';
     }
+
+    await canRecognizeOnDevice(); // warms the answer onDeviceKnown() gives when the session starts
 
     const wantsPunjabi = /punjabi|panjabi/i.test(shopLanguage ?? '');
     const supported = wantsPunjabi
